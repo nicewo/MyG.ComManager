@@ -82,6 +82,8 @@ public sealed partial class MainViewModel : ObservableObject
         LineEnding = _s.LineEnding;
         Checksum = _s.Checksum;
         PeriodText = _s.PeriodMs.ToString(CultureInfo.InvariantCulture);
+        IsModbusPage = _s.Page == "Modbus";
+        Modbus = new ModbusViewModel(() => _serial, _s.Modbus, _settingsService.Save);
         foreach (var q in _s.QuickCommands) QuickCommands.Add(q);
         QuickCommands.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasQuickCommands));
 
@@ -140,6 +142,18 @@ public sealed partial class MainViewModel : ObservableObject
     public ObservableCollection<QuickCommand> QuickCommands { get; } = [];
 
     public bool HasQuickCommands => QuickCommands.Count > 0;
+
+    public ModbusViewModel Modbus { get; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsTerminalPage))]
+    public partial bool IsModbusPage { get; set; }
+
+    public bool IsTerminalPage => !IsModbusPage;
+
+    partial void OnIsModbusPageChanged(bool value) => _s.Page = value ? "Modbus" : "Terminal";
+
+    partial void OnStateChanged(LinkState value) => Modbus?.IsConnected = value == LinkState.Connected && _serial is not null;
 
     [ObservableProperty] public partial string VersionText { get; set; } = "";
 
@@ -384,6 +398,7 @@ public sealed partial class MainViewModel : ObservableObject
     public async Task ShutdownAsync()
     {
         IsPeriodic = false;
+        Modbus.Stop();
         _reconnectTimer.Stop();
         _s.History = [.. _history];
         _s.QuickCommands = [.. QuickCommands];
@@ -584,6 +599,7 @@ public sealed partial class MainViewModel : ObservableObject
     private async Task DisconnectAsync()
     {
         IsPeriodic = false;
+        Modbus.IsPolling = false;
         _reconnectTimer.Stop();
         var name = _serial?.Options.PortName ?? (_hid is not null ? "HID cihazı" : "Bağlantı");
         await CloseSessionsAsync();
@@ -673,7 +689,12 @@ public sealed partial class MainViewModel : ObservableObject
     // ================= Veri alma =================
 
     /// <summary>Okuma iş parçacığından gelir: yalnız kuyruğa atılır, ekrana 40 ms'de bir toplu yazılır.</summary>
-    private void OnData(byte[] data) => _incoming.Enqueue((DateTime.Now, data));
+    private void OnData(byte[] data)
+    {
+        // Modbus isteği cevap bekliyorsa veri ona gider, terminale düşmez
+        if (_serial is not null && Modbus.Master.Feed(data)) return;
+        _incoming.Enqueue((DateTime.Now, data));
+    }
 
     private void FlushIncoming()
     {

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using MYG.UartComManager.Core;
+using MYG.UartComManager.Core.Modbus;
 
 namespace MYG.UartComManager.Services;
 
@@ -47,6 +48,30 @@ public sealed class AppSettings
     public int PeriodMs { get; set; } = 1000;
     public List<string> History { get; set; } = [];
     public List<QuickCommand> QuickCommands { get; set; } = [];
+
+    // Sayfa: "Terminal" / "Modbus"
+    public string Page { get; set; } = "Terminal";
+
+    // Modbus RTU
+    public ModbusSettings Modbus { get; set; } = new();
+}
+
+public sealed class ModbusSettings
+{
+    public int Slave { get; set; } = 1;
+    public ModbusFunction Function { get; set; } = ModbusFunction.ReadHoldingRegisters;
+    public string Address { get; set; } = "0";
+    public int Quantity { get; set; } = 10;
+    public ValueFormat Format { get; set; } = ValueFormat.UInt16;
+    public bool WordSwap { get; set; }
+    public bool ShowDelta { get; set; }
+    public int PollMs { get; set; } = 500;
+    public int TimeoutMs { get; set; } = 500;
+    public bool SkipEcho { get; set; }
+    public bool ShowTraffic { get; set; } = true;
+    public ModbusFunction WriteFunction { get; set; } = ModbusFunction.WriteSingleRegister;
+    public string WriteAddress { get; set; } = "0";
+    public string WriteValues { get; set; } = "";
 }
 
 /// <summary>%AppData%\MYG TECH\UartComManager\settings.json</summary>
@@ -70,6 +95,7 @@ public sealed class SettingsService
         if (Settings.MaxLines is < 500 or > 200_000) Settings.MaxLines = 5000;
         if (Settings.IdleGapMs is < 0 or > 10_000) Settings.IdleGapMs = 100;
         if (Settings.PeriodMs is < 10 or > 3_600_000) Settings.PeriodMs = 1000;
+        Settings.Modbus ??= new ModbusSettings();
     }
 
     private AppSettings? Load()

@@ -41,6 +41,8 @@ Açılışta internet varsa GitHub'daki son sürüm denetlenir ve arka planda in
 | **Gönderme** | Metin ya da HEX (`01 03 00 0A`, `0x01,0x03`, `0103000A`). Metinde kaçış dizileri: `\r \n \t \0 \\ \xHH`. Satır sonu: yok / CR / LF / CR+LF. Sağlama ekleme: **CRC16 Modbus**, XOR, toplam. Periyodik gönderim (ms). ↑ ↓ ile son 50 komut. |
 | **Hızlı komutlar** | Gönderme kutusundaki komut **Kutudakini ekle** ile kaydedilir; tıkla = gönder, sağ tık = kutuya al / sil. |
 | **Metin kodlaması** | UTF-8, Windows-1254 (Türkçe), ASCII, ISO-8859-9, ISO-8859-1. Değiştirince ekrandaki satırlar yeniden çözülür. |
+| **Modbus RTU master** | Sağ üstte **Modbus RTU** sekmesi, sol taraftaki seri port bağlantısını kullanır (USB-RS485 dönüştürücü). Okuma: 01 coil, 02 dijital giriş, 03 holding, 04 input register; sorgu tek sefer (F5) ya da **Sürekli oku** ile periyodik. Yazma: 05, 06, 15, 16 — tablodaki satıra çift tıkla = o adres yazma alanına gelir. Değer formatı UInt16 / Int16 / HEX / Binary / UInt32 / Int32 / Float32, 32 bitte **word swap (CD AB)**. Değişen değerler turuncu yanar. Zaman aşımı, CRC hatası, istisna kodu (Türkçe açıklamalı) ve uyumsuz cevap ayrı sayılır; tüm çerçeveler HEX trafik listesinde. Çerçeveler arası 3.5 karakter sessizlik otomatik. Gönderdiğini geri okuyan dönüştürücüler için **Yankıyı atla**. |
+| **Delta DVP adresleri** | Adres alanına doğrudan `D100`, `M10`, `X7`, `Y17` (X/Y sekizlik), `T5`, `C3`, `S0` yazılabilir; Modbus adresine çevrilir (D0 = 0x1000, M0 = 0x0800, X0 = 0x0400, Y0 = 0x0500, D4096+ = 0x9000, M1536+ = 0xB000). **Delta adları** açıkken tabloda karşılıkları görünür. `0x1064`, `1064h` ve düz ondalık da olur. |
 | **Kaydet / kopyala** | Terminal zaman damgalı `.txt` olarak kaydedilir. Seçili satırlar (Ctrl+C) ya da tümü panoya kopyalanır. Ctrl+L = temizle. |
 
 Aynı anda birden fazla kopya açılabilir (iki ayrı portu yan yana izlemek için).
@@ -67,9 +69,9 @@ dotnet test --solution MYG.UartComManager.slnx
 
 | Proje | İçerik |
 |---|---|
-| `src/MYG.UartComManager.Core` | Arayüzden bağımsız mantık: HEX/kaçış ayrıştırma, CRC16 Modbus/XOR/toplam, satır birleştirme, metin kodlamaları |
+| `src/MYG.UartComManager.Core` | Arayüzden bağımsız mantık: HEX/kaçış ayrıştırma, CRC16 Modbus/XOR/toplam, satır birleştirme, metin kodlamaları, Modbus RTU çerçeve/master, Delta DVP adres haritası, register formatları |
 | `src/MYG.UartComManager` | WPF uygulaması: `SerialSession`, `HidSession`, `PortCatalog` (WMI), ayarlar, güncelleme, MVVM |
-| `tests/MYG.UartComManager.Core.Tests` | xUnit v3 testleri (Linux'ta da koşar) |
+| `tests/MYG.UartComManager.Core.Tests` | xUnit v3 testleri (Linux'ta da koşar); Modbus master sahte slave ile uçtan uca (parçalı cevap, zaman aşımı, istisna, yankı, iptal) |
 
 `main`'e her push'ta `src/` değiştiyse GitHub Actions `2.0.<çalıştırma no>` sürümünü derleyip Release olarak yayınlar; kurulu programlar bunu otomatik alır. Elle yayın: *Actions → build → Run workflow*. Geliştirme derlemesi (kurulum dışı) güncelleme denetlemez.
 

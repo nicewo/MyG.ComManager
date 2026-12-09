@@ -35,6 +35,8 @@ public partial class MainWindow : Window
 
         ModeSerial.IsChecked = vm.Mode == ConnectionMode.Serial;
         ModeHid.IsChecked = vm.Mode == ConnectionMode.Hid;
+        PageTerminal.IsChecked = !vm.IsModbusPage;
+        PageModbus.IsChecked = vm.IsModbusPage;
         SendTextMode.IsChecked = !vm.SendHex;
         SendHexMode.IsChecked = vm.SendHex;
 
@@ -46,6 +48,15 @@ public partial class MainWindow : Window
         }, Dispatcher) { IsEnabled = false };
 
         vm.LinesFlushed += ScheduleScroll;
+        vm.Modbus.TrafficAdded += ScheduleTrafficScroll;
+        ModbusWriteBox.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Enter && vm.Modbus.WriteCommand.CanExecute(null))
+            {
+                vm.Modbus.WriteCommand.Execute(null);
+                e.Handled = true;
+            }
+        };
         SendBox.PreviewKeyDown += OnSendBoxKey;
         PreviewKeyDown += OnWindowKey;
         CommandBindings.Add(new CommandBinding(ApplicationCommands.Copy, (_, _) => CopyLines(), (_, e) => e.CanExecute = Terminal.IsKeyboardFocusWithin));
@@ -152,6 +163,12 @@ public partial class MainWindow : Window
 
     private void OnWindowKey(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.F5 && _vm.IsModbusPage && _vm.Modbus.ReadOnceCommand.CanExecute(null))
+        {
+            _vm.Modbus.ReadOnceCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
         if (e.Key == Key.L && Keyboard.Modifiers == ModifierKeys.Control)
         {
             _vm.ClearCommand.Execute(null);
@@ -159,7 +176,49 @@ public partial class MainWindow : Window
         }
     }
 
+    // ---------------- Modbus ----------------
+
+    private ScrollViewer? _trafficScroll;
+    private bool _trafficScrollPending;
+
+    private void ScheduleTrafficScroll()
+    {
+        if (_trafficScrollPending) return;
+        _trafficScrollPending = true;
+        Dispatcher.BeginInvoke(() =>
+        {
+            _trafficScrollPending = false;
+            _trafficScroll ??= FindChild<ScrollViewer>(ModbusTraffic);
+            _trafficScroll?.ScrollToEnd();
+        }, DispatcherPriority.Background);
+    }
+
+    private void OnModbusRowDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (ModbusTable.SelectedItem is ModbusRow row)
+        {
+            _vm.Modbus.PrepareWrite(row);
+            ModbusWriteBox.Focus();
+            ModbusWriteBox.SelectAll();
+        }
+    }
+
+    private void OnCopyModbusTraffic(object sender, RoutedEventArgs e)
+    {
+        var text = _vm.Modbus.ExportTraffic();
+        if (text.Length == 0) return;
+        try
+        {
+            Clipboard.SetText(text);
+        }
+        catch (COMException) { }
+    }
+
     // ---------------- Kip seçimleri ----------------
+
+    private void OnPageTerminal(object sender, RoutedEventArgs e) => _vm.IsModbusPage = false;
+
+    private void OnPageModbus(object sender, RoutedEventArgs e) => _vm.IsModbusPage = true;
 
     private void OnModeSerial(object sender, RoutedEventArgs e) => _vm.Mode = ConnectionMode.Serial;
 
