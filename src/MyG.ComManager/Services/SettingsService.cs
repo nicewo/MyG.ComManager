@@ -72,6 +72,17 @@ public sealed class ModbusSettings
     public ModbusFunction WriteFunction { get; set; } = ModbusFunction.WriteSingleRegister;
     public string WriteAddress { get; set; } = "0";
     public string WriteValues { get; set; } = "";
+
+    // Toplu aktarım
+    public bool BulkView { get; set; }
+    public int BulkSourceSlave { get; set; } = 1;
+    public ModbusFunction BulkFunction { get; set; } = ModbusFunction.ReadHoldingRegisters;
+    public string BulkAddress { get; set; } = "0";
+    public int BulkCount { get; set; } = 100;
+    public int BulkTargetSlave { get; set; } = 2;
+    public bool BulkSingleWrites { get; set; }
+    public int BulkBlockSize { get; set; } = 100;
+    public bool BulkVerify { get; set; } = true;
 }
 
 /// <summary>%AppData%\MYG TECH\ComManager\settings.json</summary>

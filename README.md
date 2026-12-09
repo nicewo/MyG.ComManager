@@ -44,6 +44,7 @@ Açılışta internet varsa GitHub'daki son sürüm denetlenir ve arka planda in
 | **Hızlı komutlar** | Gönderme kutusundaki komut **Kutudakini ekle** ile kaydedilir; tıkla = gönder, sağ tık = kutuya al / sil. |
 | **Metin kodlaması** | UTF-8, Windows-1254 (Türkçe), ASCII, ISO-8859-9, ISO-8859-1. Değiştirince ekrandaki satırlar yeniden çözülür. |
 | **Modbus RTU master** | Sağ üstte **Modbus RTU** sekmesi, sol taraftaki seri port bağlantısını kullanır (USB-RS485 dönüştürücü). Okuma: 01 coil, 02 dijital giriş, 03 holding, 04 input register; sorgu tek sefer (F5) ya da **Sürekli oku** ile periyodik. Yazma: 05, 06, 15, 16 — tablodaki satıra çift tıkla = o adres yazma alanına gelir. Değer formatı UInt16 / Int16 / HEX / Binary / UInt32 / Int32 / Float32, 32 bitte **word swap (CD AB)**. Değişen değerler turuncu yanar. Zaman aşımı, CRC hatası, istisna kodu (Türkçe açıklamalı) ve uyumsuz cevap ayrı sayılır; tüm çerçeveler HEX trafik listesinde. Çerçeveler arası 3.5 karakter sessizlik otomatik. Gönderdiğini geri okuyan dönüştürücüler için **Yankıyı atla**. |
+| **Modbus toplu aktarım** | Modbus sayfasında **Toplu aktarım** sekmesi: bir slave'den istenen kadar register/bit okunur (125 register / 2000 bit sınırını aşınca otomatik bloklara bölünür), tabloda değerler elle düzenlenebilir, **CSV dışa/içe aktar** (Excel'de açılır, `;` ayraçlı; elle yazılmış `D10,100` gibi dosyalar da okunur), sonra **başka bir slave'e toplu yazılır**. Örnek: slave 2'den D0'dan 120 register oku → slave 3'e yaz. Ardışık adresler tek istekte gider (16/15); çoklu yazmayı desteklemeyen cihazlar için **tek tek (06/05)**. Yazmadan önce onay sorulur; isteğe bağlı **geri okuyup doğrulama**, farklı çıkan adresler ✗ işaretlenir. Zaman aşımı / CRC hatasında her istek 2 kez daha denenir; **Durdur** ile kesilebilir. |
 | **Delta DVP adresleri** | Adres alanına doğrudan `D100`, `M10`, `X7`, `Y17` (X/Y sekizlik), `T5`, `C3`, `S0` yazılabilir; Modbus adresine çevrilir (D0 = 0x1000, M0 = 0x0800, X0 = 0x0400, Y0 = 0x0500, D4096+ = 0x9000, M1536+ = 0xB000). **Delta adları** açıkken tabloda karşılıkları görünür. `0x1064`, `1064h` ve düz ondalık da olur. |
 | **Kaydet / kopyala** | Terminal zaman damgalı `.txt` olarak kaydedilir. Seçili satırlar (Ctrl+C) ya da tümü panoya kopyalanır. Ctrl+L = temizle. |
 
@@ -71,7 +72,7 @@ dotnet test --solution MyG.ComManager.slnx
 
 | Proje | İçerik |
 |---|---|
-| `src/MyG.ComManager.Core` | Arayüzden bağımsız mantık: HEX/kaçış ayrıştırma, CRC16 Modbus/XOR/toplam, satır birleştirme, metin kodlamaları, Modbus RTU çerçeve/master, Delta DVP adres haritası, register formatları |
+| `src/MyG.ComManager.Core` | Arayüzden bağımsız mantık: HEX/kaçış ayrıştırma, CRC16 Modbus/XOR/toplam, satır birleştirme, metin kodlamaları, Modbus RTU çerçeve/master, toplu blok planlama, CSV yedek biçimi, Delta DVP adres haritası, register formatları |
 | `src/MyG.ComManager` | WPF uygulaması: `SerialSession`, `HidSession`, `PortCatalog` (WMI), ayarlar, güncelleme, MVVM |
 | `tests/MyG.ComManager.Core.Tests` | xUnit v3 testleri (Linux'ta da koşar); Modbus master sahte slave ile uçtan uca (parçalı cevap, zaman aşımı, istisna, yankı, iptal) |
 

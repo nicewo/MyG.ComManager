@@ -628,12 +628,26 @@
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
+                        <!-- Alt sekme: İzleme / Toplu aktarım -->
+                        <Border Style="{StaticResource SegmentHost}" HorizontalAlignment="Left" Padding="2" Margin="0,0,0,10">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton x:Name="ModbusLive" Style="{StaticResource Segment}" GroupName="ModbusView" Padding="12,3" Checked="OnModbusLive"
+                                             IsEnabled="{Binding IsBulkIdle}">
+                                    <TextBlock Text="İzleme / tekil yazma" FontSize="12" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+                                </RadioButton>
+                                <RadioButton x:Name="ModbusBulkTab" Style="{StaticResource Segment}" GroupName="ModbusView" Padding="12,3" Checked="OnModbusBulk">
+                                    <TextBlock Text="Toplu aktarım (oku · CSV · yaz)" FontSize="12" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+                                </RadioButton>
+                            </StackPanel>
+                        </Border>
+
                         <!-- İstek -->
-                        <StackPanel>
+                        <StackPanel Grid.Row="1" Visibility="{Binding IsLiveView, Converter={StaticResource BoolToVis}}">
                             <WrapPanel>
                                 <StackPanel Margin="0,0,10,4">
                                     <TextBlock Style="{StaticResource FieldLabel}" Text="Slave" Margin="0,0,0,4" />
@@ -705,8 +719,77 @@
                             </TextBlock>
                         </StackPanel>
 
+                        <!-- Toplu: kaynak -->
+                        <StackPanel Grid.Row="1" Visibility="{Binding IsBulkView, Converter={StaticResource BoolToVis}}">
+                            <WrapPanel>
+                                <TextBlock Text="1  Kaynaktan oku" FontWeight="SemiBold" Foreground="{StaticResource Accent}" VerticalAlignment="Bottom" Margin="0,0,14,10" />
+                                <StackPanel Margin="0,0,10,4">
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Kaynak slave" Margin="0,0,0,4" />
+                                    <TextBox Text="{Binding BulkSlaveText, UpdateSourceTrigger=PropertyChanged}" Width="70" FontFamily="{StaticResource Mono}" IsEnabled="{Binding IsBulkIdle}" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,10,4">
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Fonksiyon" Margin="0,0,0,4" />
+                                    <ComboBox ItemsSource="{Binding ReadFunctions}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                              SelectedValue="{Binding BulkFunction}" Width="210" IsEnabled="{Binding IsBulkIdle}" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,10,4">
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Başlangıç adresi" Margin="0,0,0,4" />
+                                    <TextBox Text="{Binding BulkAddressText, UpdateSourceTrigger=PropertyChanged}" Width="110" FontFamily="{StaticResource Mono}"
+                                             IsEnabled="{Binding IsBulkIdle}" ToolTip="100, 0x1000, D0, M0…" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,10,4">
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Adet" Margin="0,0,0,4" />
+                                    <TextBox Text="{Binding BulkCountText, UpdateSourceTrigger=PropertyChanged}" Width="70" FontFamily="{StaticResource Mono}"
+                                             IsEnabled="{Binding IsBulkIdle}" ToolTip="İstediğin kadar: 125 register / 2000 bit sınırını aşarsa otomatik bloklara bölünür" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,10,4" VerticalAlignment="Bottom" Orientation="Horizontal">
+                                    <Button Style="{StaticResource PrimaryButton}" Command="{Binding BulkReadCommand}" Padding="16,7">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Style="{StaticResource Icon}" Text="&#xE896;" Foreground="#0B1220" Margin="0,0,7,0" />
+                                            <TextBlock Text="Toplu oku" Foreground="#0B1220" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Margin="8,0,0,0" Padding="12,7" Click="OnBulkImport" IsEnabled="{Binding IsBulkIdle}" ToolTip="CSV dosyasından adres/değer yükle">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Style="{StaticResource Icon}" Text="&#xE8B5;" Margin="0,0,7,0" />
+                                            <TextBlock Text="İçe aktar…" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Margin="8,0,0,0" Padding="12,7" Click="OnBulkExport" IsEnabled="{Binding HasBulkRows}" ToolTip="Tablodaki değerleri CSV olarak kaydet (Excel ile açılır)">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Style="{StaticResource Icon}" Text="&#xEDE1;" Margin="0,0,7,0" />
+                                            <TextBlock Text="Dışa aktar…" />
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                            </WrapPanel>
+                            <TextBlock Style="{StaticResource Hint}" Text="{Binding BulkInfo}" Margin="2,2,0,0" FontFamily="{StaticResource Mono}" FontSize="11" />
+                            <Grid Margin="0,8,0,0" Visibility="{Binding IsBulkRunning, Converter={StaticResource BoolToVis}}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding BulkProgressText}" FontSize="12" Foreground="{StaticResource Muted}" Margin="0,0,0,4" />
+                                    <ProgressBar Value="{Binding BulkProgress, Mode=OneWay}" Minimum="0" Maximum="1" Height="6">
+                                        <ProgressBar.Template>
+                                            <ControlTemplate TargetType="ProgressBar">
+                                                <Border Background="{StaticResource Input}" CornerRadius="3">
+                                                    <Grid>
+                                                        <Border x:Name="PART_Track" />
+                                                        <Border x:Name="PART_Indicator" Background="{StaticResource Accent}" CornerRadius="3" HorizontalAlignment="Left" />
+                                                    </Grid>
+                                                </Border>
+                                            </ControlTemplate>
+                                        </ProgressBar.Template>
+                                    </ProgressBar>
+                                </StackPanel>
+                                <Button Grid.Column="1" Style="{StaticResource DangerButton}" Content="Durdur" Command="{Binding BulkStopCommand}" Margin="12,0,0,0" Padding="14,5" />
+                            </Grid>
+                        </StackPanel>
+
                         <!-- Durum -->
-                        <Border Grid.Row="1" Margin="0,10,0,10" Padding="12,7" CornerRadius="6" BorderThickness="1">
+                        <Border Grid.Row="2" Margin="0,10,0,10" Padding="12,7" CornerRadius="6" BorderThickness="1">
                             <Border.Style>
                                 <Style TargetType="Border">
                                     <Setter Property="Background" Value="#14261C" />
@@ -745,14 +828,125 @@
                         </Border>
 
                         <!-- Tablo + trafik -->
-                        <Grid Grid.Row="2">
+                        <Grid Grid.Row="3">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="3*" MinWidth="300" />
                                 <ColumnDefinition Width="12" />
                                 <ColumnDefinition Width="2*" MinWidth="220" />
                             </Grid.ColumnDefinitions>
 
-                            <Border Background="{StaticResource Input}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="6">
+                            <!-- Toplu: düzenlenebilir değer tablosu -->
+                            <Border Background="{StaticResource Input}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="6"
+                                    Visibility="{Binding IsBulkView, Converter={StaticResource BoolToVis}}">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+                                    <Border BorderBrush="{StaticResource CardBorder}" BorderThickness="0,0,0,1" Padding="10,7">
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Temizle" Command="{Binding BulkClearCommand}"
+                                                    IsEnabled="{Binding IsBulkIdle}" Padding="4,0" />
+                                            <TextBlock DockPanel.Dock="Left" Text="ADRES" Width="64" FontSize="11" Foreground="{StaticResource Muted}" />
+                                            <TextBlock DockPanel.Dock="Left" Text="HEX" Width="70" FontSize="11" Foreground="{StaticResource Muted}" />
+                                            <TextBlock DockPanel.Dock="Left" Text="DELTA" Width="64" FontSize="11" Foreground="{StaticResource Muted}"
+                                                       Visibility="{Binding ShowDelta, Converter={StaticResource BoolToVis}}" />
+                                            <TextBlock DockPanel.Dock="Left" Text="HAM" Width="58" FontSize="11" Foreground="{StaticResource Muted}" />
+                                            <TextBlock DockPanel.Dock="Left" Text="DEĞER (düzenlenebilir)" Width="190" FontSize="11" Foreground="{StaticResource Muted}" />
+                                            <TextBlock Text="DURUM" FontSize="11" Foreground="{StaticResource Muted}" />
+                                        </DockPanel>
+                                    </Border>
+                                    <ListBox Grid.Row="1" ItemsSource="{Binding BulkRows}" Background="Transparent" BorderThickness="0" Padding="4"
+                                             FontFamily="{StaticResource Mono}" FontSize="13" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                             VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" KeyboardNavigation.TabNavigation="Continue">
+                                        <ListBox.ItemContainerStyle>
+                                            <Style TargetType="ListBoxItem">
+                                                <Setter Property="Padding" Value="6,2" />
+                                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                                <Setter Property="Focusable" Value="False" />
+                                                <Setter Property="Template">
+                                                    <Setter.Value>
+                                                        <ControlTemplate TargetType="ListBoxItem">
+                                                            <Border x:Name="B" Background="Transparent" Padding="{TemplateBinding Padding}" CornerRadius="3">
+                                                                <ContentPresenter />
+                                                            </Border>
+                                                            <ControlTemplate.Triggers>
+                                                                <DataTrigger Binding="{Binding IsBad}" Value="True">
+                                                                    <Setter TargetName="B" Property="Background" Value="#2E1A1C" />
+                                                                </DataTrigger>
+                                                                <Trigger Property="IsMouseOver" Value="True">
+                                                                    <Setter TargetName="B" Property="Background" Value="#1B2026" />
+                                                                </Trigger>
+                                                            </ControlTemplate.Triggers>
+                                                        </ControlTemplate>
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </Style>
+                                        </ListBox.ItemContainerStyle>
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type vm:BulkRow}">
+                                                <DockPanel>
+                                                    <TextBlock DockPanel.Dock="Left" Text="{Binding AddressText}" Width="64" VerticalAlignment="Center" />
+                                                    <TextBlock DockPanel.Dock="Left" Text="{Binding HexAddress}" Width="70" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
+                                                    <TextBlock DockPanel.Dock="Left" Text="{Binding DeltaName}" Width="64" Foreground="{StaticResource Orange}" VerticalAlignment="Center"
+                                                               Visibility="{Binding DataContext.ShowDelta, RelativeSource={RelativeSource AncestorType=ListBox}, Converter={StaticResource BoolToVis}}" />
+                                                    <TextBlock DockPanel.Dock="Left" Text="{Binding RawHex}" Width="58" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
+                                                    <TextBox DockPanel.Dock="Left" Text="{Binding ValueText, UpdateSourceTrigger=LostFocus}" Width="180" Margin="0,0,10,0"
+                                                             Padding="6,1" FontFamily="{StaticResource Mono}" FontSize="13"
+                                                             IsEnabled="{Binding DataContext.IsBulkIdle, RelativeSource={RelativeSource AncestorType=ListBox}}">
+                                                        <TextBox.Style>
+                                                            <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                                                <Setter Property="Background" Value="Transparent" />
+                                                                <Setter Property="BorderBrush" Value="#262C34" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding Edited}" Value="True">
+                                                                        <Setter Property="Foreground" Value="{StaticResource Yellow}" />
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding HasError}" Value="True">
+                                                                        <Setter Property="BorderBrush" Value="{StaticResource Red}" />
+                                                                        <Setter Property="ToolTip" Value="Geçersiz değer" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBox.Style>
+                                                    </TextBox>
+                                                    <TextBlock Text="{Binding StatusText}" VerticalAlignment="Center" FontSize="12">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Foreground" Value="{StaticResource Muted}" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsGood}" Value="True">
+                                                                        <Setter Property="Foreground" Value="{StaticResource Green}" />
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding IsBad}" Value="True">
+                                                                        <Setter Property="Foreground" Value="{StaticResource Red}" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                </DockPanel>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                    <TextBlock Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" TextAlignment="Center"
+                                               Foreground="{StaticResource Dim}" TextWrapping="Wrap" Margin="20"
+                                               Text="Kaynak slave'den 'Toplu oku' ya da CSV 'İçe aktar'. Değerleri burada düzenleyip başka bir slave'e yazabilirsin.">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasBulkRows}" Value="False">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </Grid>
+                            </Border>
+                            <Border Background="{StaticResource Input}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="6"
+                                    Visibility="{Binding IsLiveView, Converter={StaticResource BoolToVis}}">
                                 <Grid>
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="Auto" />
@@ -894,7 +1088,8 @@
                         </Grid>
 
                         <!-- Yazma -->
-                        <Border Grid.Row="3" Margin="0,12,0,0" Padding="12,10" CornerRadius="8" Background="#1A1E23" BorderBrush="{StaticResource CardBorder}" BorderThickness="1">
+                        <Border Grid.Row="4" Margin="0,12,0,0" Padding="12,10" CornerRadius="8" Background="#1A1E23" BorderBrush="{StaticResource CardBorder}" BorderThickness="1"
+                                Visibility="{Binding IsLiveView, Converter={StaticResource BoolToVis}}">
                             <StackPanel>
                                 <WrapPanel>
                                     <TextBlock Text="Yaz" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,4" Foreground="{StaticResource Orange}" />
@@ -912,6 +1107,40 @@
                                     </Button>
                                 </WrapPanel>
                                 <TextBlock Style="{StaticResource Hint}" Text="{Binding WriteHint}" Margin="2,2,0,0" />
+                            </StackPanel>
+                        </Border>
+                        <!-- Toplu: hedef -->
+                        <Border Grid.Row="4" Margin="0,12,0,0" Padding="12,10" CornerRadius="8" Background="#1A1E23" BorderBrush="{StaticResource CardBorder}" BorderThickness="1"
+                                Visibility="{Binding IsBulkView, Converter={StaticResource BoolToVis}}">
+                            <StackPanel>
+                                <WrapPanel>
+                                    <TextBlock Text="2  Hedefe yaz" FontWeight="SemiBold" Foreground="{StaticResource Orange}" VerticalAlignment="Center" Margin="0,0,14,4" />
+                                    <TextBlock Text="Hedef slave" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,6,4" />
+                                    <TextBox Text="{Binding TargetSlaveText, UpdateSourceTrigger=PropertyChanged}" Width="60" FontFamily="{StaticResource Mono}" Margin="0,0,14,4"
+                                             IsEnabled="{Binding IsBulkIdle}" ToolTip="1–247 (0 = yayın: hattaki tüm cihazlar, doğrulama yapılamaz)" />
+                                    <Border Style="{StaticResource SegmentHost}" Padding="2" Margin="0,0,14,4" IsEnabled="{Binding IsBulkIdle}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <RadioButton x:Name="BulkMulti" Style="{StaticResource Segment}" GroupName="BulkMode" Padding="10,3" Checked="OnBulkMulti">
+                                                <TextBlock Text="{Binding BulkWriteModeLabelMulti}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+                                            </RadioButton>
+                                            <RadioButton x:Name="BulkSingle" Style="{StaticResource Segment}" GroupName="BulkMode" Padding="10,3" Checked="OnBulkSingle">
+                                                <TextBlock Text="{Binding BulkWriteModeLabelSingle}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+                                            </RadioButton>
+                                        </StackPanel>
+                                    </Border>
+                                    <TextBlock Text="Blok" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,6,4" />
+                                    <TextBox Text="{Binding BulkBlockSizeText, UpdateSourceTrigger=PropertyChanged}" Width="52" Padding="6,3" FontFamily="{StaticResource Mono}" FontSize="12"
+                                             Margin="0,0,14,4" IsEnabled="{Binding IsBulkIdle}" ToolTip="Çoklu yazmada bir istekteki en fazla register (≤123) / bit (≤1968). Cihaz sınırı düşükse küçült." />
+                                    <CheckBox Content="Yazdıktan sonra geri oku, doğrula" IsChecked="{Binding BulkVerify}" Margin="0,0,14,4" IsEnabled="{Binding IsBulkIdle}" />
+                                    <Button Command="{Binding BulkWriteCommand}" Padding="16,7" Margin="0,0,0,4" Background="#3A2A16" BorderBrush="{StaticResource Orange}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Style="{StaticResource Icon}" Text="&#xE70F;" Foreground="{StaticResource Orange}" Margin="0,0,7,0" />
+                                            <TextBlock Text="Toplu yaz" Foreground="{StaticResource Orange}" FontWeight="SemiBold" />
+                                        </StackPanel>
+                                    </Button>
+                                </WrapPanel>
+                                <TextBlock Style="{StaticResource Hint}" Margin="2,2,0,0"
+                                           Text="Tablodaki tüm değerler hedef slave'e yazılır; ardışık adresler tek istekte gider. Cihaz 16/15'i desteklemiyorsa (istisna 01) 'Tek tek'i seç. Zaman aşımı / CRC hatasında her istek 2 kez daha denenir." />
                             </StackPanel>
                         </Border>
                     </Grid>

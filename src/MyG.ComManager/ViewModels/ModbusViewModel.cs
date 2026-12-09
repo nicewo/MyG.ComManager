@@ -86,6 +86,7 @@ public sealed partial class ModbusViewModel : ObservableObject
         WriteFunction = WriteFunctions.Any(o => o.Value == settings.WriteFunction) ? settings.WriteFunction : ModbusFunction.WriteSingleRegister;
         WriteAddressText = settings.WriteAddress;
         WriteValuesText = settings.WriteValues;
+        LoadBulkSettings();
     }
 
     // ================= Seçenekler =================
@@ -115,7 +116,7 @@ public sealed partial class ModbusViewModel : ObservableObject
     public ObservableCollection<TerminalLine> Traffic { get; } = [];
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ReadOnceCommand), nameof(WriteCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ReadOnceCommand), nameof(WriteCommand), nameof(BulkReadCommand), nameof(BulkWriteCommand))]
     [NotifyPropertyChangedFor(nameof(ConnectionHint))]
     public partial bool IsConnected { get; set; }
 
@@ -196,6 +197,7 @@ public sealed partial class ModbusViewModel : ObservableObject
     {
         _s.Format = value;
         RefreshRows();
+        ReformatBulkRows();
     }
 
     partial void OnWordSwapChanged(bool value)
@@ -229,7 +231,11 @@ public sealed partial class ModbusViewModel : ObservableObject
 
     partial void OnIsConnectedChanged(bool value)
     {
-        if (!value) IsPolling = false;
+        if (!value)
+        {
+            IsPolling = false;
+            _bulkCts?.Cancel();
+        }
     }
 
     partial void OnIsPollingChanged(bool value)
@@ -561,6 +567,7 @@ public sealed partial class ModbusViewModel : ObservableObject
     public void Stop()
     {
         IsPolling = false;
+        _bulkCts?.Cancel();
         _save();
     }
 }

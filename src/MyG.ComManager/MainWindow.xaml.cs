@@ -35,6 +35,12 @@ public partial class MainWindow : Window
 
         ModeSerial.IsChecked = vm.Mode == ConnectionMode.Serial;
         ModeHid.IsChecked = vm.Mode == ConnectionMode.Hid;
+        ModbusLive.IsChecked = !vm.Modbus.IsBulkView;
+        ModbusBulkTab.IsChecked = vm.Modbus.IsBulkView;
+        BulkMulti.IsChecked = !vm.Modbus.BulkSingleWrites;
+        BulkSingle.IsChecked = vm.Modbus.BulkSingleWrites;
+        vm.Modbus.Confirm = question =>
+            MessageBox.Show(this, question, "Toplu yazma onayı", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
         PageTerminal.IsChecked = !vm.IsModbusPage;
         PageModbus.IsChecked = vm.IsModbusPage;
         SendTextMode.IsChecked = !vm.SendHex;
@@ -212,6 +218,35 @@ public partial class MainWindow : Window
             Clipboard.SetText(text);
         }
         catch (COMException) { }
+    }
+
+    private void OnModbusLive(object sender, RoutedEventArgs e) => _vm.Modbus.IsBulkView = false;
+
+    private void OnModbusBulk(object sender, RoutedEventArgs e) => _vm.Modbus.IsBulkView = true;
+
+    private void OnBulkMulti(object sender, RoutedEventArgs e) => _vm.Modbus.BulkSingleWrites = false;
+
+    private void OnBulkSingle(object sender, RoutedEventArgs e) => _vm.Modbus.BulkSingleWrites = true;
+
+    private void OnBulkImport(object sender, RoutedEventArgs e)
+    {
+        var dlg = new OpenFileDialog
+        {
+            Title = "Modbus değerlerini içe aktar",
+            Filter = "CSV / metin (*.csv;*.txt)|*.csv;*.txt|Tüm dosyalar (*.*)|*.*",
+        };
+        if (dlg.ShowDialog(this) == true) _vm.Modbus.ImportCsv(dlg.FileName);
+    }
+
+    private void OnBulkExport(object sender, RoutedEventArgs e)
+    {
+        var dlg = new SaveFileDialog
+        {
+            Title = "Modbus değerlerini dışa aktar",
+            Filter = "CSV (*.csv)|*.csv",
+            FileName = _vm.Modbus.SuggestedCsvName(),
+        };
+        if (dlg.ShowDialog(this) == true) _vm.Modbus.ExportCsv(dlg.FileName);
     }
 
     // ---------------- Kip seçimleri ----------------
