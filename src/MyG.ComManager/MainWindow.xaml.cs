@@ -312,12 +312,20 @@ public partial class MainWindow : Window
         IsEnabled = false;
         try
         {
-            await _vm.ShutdownAsync();
+            // Port kapatma takılırsa (bazı USB-seri sürücüleri) en fazla 5 sn bekle, sonra yine kapat
+            await Task.WhenAny(_vm.ShutdownAsync(), Task.Delay(TimeSpan.FromSeconds(5)));
+        }
+        catch (Exception)
+        {
+            // Kapanışta hata olsa da pencere kapanmalı
         }
         finally
         {
             _cleanupDone = true;
-            Close();
+            // Close() kapanma olayının içinden çağrılamaz (bağlantı zaten kesikken ShutdownAsync anında biter ve
+            // buraya Closing sürerken gelinir: WPF InvalidOperationException atar, pencere "kapatılıyor"da kalırdı).
+            // Olay bittikten sonra kapat.
+            _ = Dispatcher.BeginInvoke(Close, DispatcherPriority.Background);
         }
     }
 }
