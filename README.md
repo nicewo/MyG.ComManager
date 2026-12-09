@@ -1,31 +1,33 @@
 <div align="center">
-  <a href="https://myusufgultekin.web.app/"><img src="./assets/myg-project-banner.svg" alt="UART COM MANAGER — MYG Tech" width="100%"></a>
-  <p><a href="https://github.com/nicewo/UartComManager/releases/latest"><img src="https://img.shields.io/github/v/release/nicewo/UartComManager?style=for-the-badge&label=LATEST%20RELEASE" alt="Latest release"></a> <a href="https://github.com/nicewo/UartComManager/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/nicewo/UartComManager/build.yml?style=for-the-badge&label=BUILD" alt="Build"></a> <img src="https://img.shields.io/badge/WINDOWS-10%2F11-2563EB?style=for-the-badge&logo=windows&logoColor=white" alt="Windows"></p>
+  <a href="https://myusufgultekin.web.app/"><img src="./assets/myg-project-banner.svg" alt="MYG COM MANAGER — MYG Tech" width="100%"></a>
+  <p><a href="https://github.com/nicewo/MyG.ComManager/releases/latest"><img src="https://img.shields.io/github/v/release/nicewo/MyG.ComManager?style=for-the-badge&label=LATEST%20RELEASE" alt="Latest release"></a> <a href="https://github.com/nicewo/MyG.ComManager/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/nicewo/MyG.ComManager/build.yml?style=for-the-badge&label=BUILD" alt="Build"></a> <img src="https://img.shields.io/badge/WINDOWS-10%2F11-2563EB?style=for-the-badge&logo=windows&logoColor=white" alt="Windows"></p>
   <p><a href="https://myusufgultekin.web.app/">MYG TECH</a> · <a href="https://github.com/nicewo">GitHub Profile</a></p>
 </div>
 
 ---
 
 <p align="center">
-  <img src="assets/app-256.png" width="128" alt="UART Com Manager">
+  <img src="assets/app-256.png" width="128" alt="MyG Com Manager">
 </p>
 
-<h1 align="center">UART Com Manager</h1>
+<h1 align="center">MyG Com Manager</h1>
 
 <p align="center">
-  <b>Gömülü kart, PLC ve saha cihazları için Windows seri port + USB HID terminali</b><br>
+  <b>Gömülü kart, PLC ve saha cihazları için Windows seri port, Modbus RTU ve USB HID aracı</b><br>
   MYG Tech tarafından geliştirilmektedir.
 </p>
 
 <p align="center">
-  <a href="https://github.com/nicewo/UartComManager/releases/latest"><b>⬇ İndir (Setup.exe)</b></a>
+  <a href="https://github.com/nicewo/MyG.ComManager/releases/latest"><b>⬇ İndir (Setup.exe)</b></a>
 </p>
 
 ---
 
 ## Kurulum
 
-[Releases](https://github.com/nicewo/UartComManager/releases/latest) sayfasından **`MYG.UartComManager-win-Setup.exe`** indirip çalıştır. Kurulum yönetici izni istemez (kullanıcı klasörüne kurulur), .NET gömülüdür.
+[Releases](https://github.com/nicewo/MyG.ComManager/releases/latest) sayfasından **`MyG.ComManager-win-Setup.exe`** indirip çalıştır. Kurulum yönetici izni istemez (kullanıcı klasörüne kurulur), .NET gömülüdür.
+
+> Eski adıyla **UART Com Manager 2.0.x** kuruluysa kendini bu sürüme güncelleyemez (paket kimliği değişti): yenisini kur, eskisini *Ayarlar → Uygulamalar*'dan kaldır. Ayarlar, hızlı komutlar ve geçmiş ilk açılışta otomatik taşınır.
 
 Açılışta internet varsa GitHub'daki son sürüm denetlenir ve arka planda indirilir. Üstte turuncu bant çıkınca **Şimdi yeniden başlat ve kur** → güncellenir. Basmazsan program kapanınca sessizce kurulur.
 
@@ -56,24 +58,24 @@ Aynı anda birden fazla kopya açılabilir (iki ayrı portu yan yana izlemek iç
 - Kurulum + GitHub Releases üzerinden otomatik güncelleme.
 
 ## Ayarlar ve günlük
-`%AppData%\MYG TECH\UartComManager\`
+`%AppData%\MYG TECH\ComManager\` (eski sürümde `...\UartComManager\`)
 - `settings.json` — son port ve ayarlar, görünüm seçenekleri, komut geçmişi, hızlı komutlar (ad düzenlemek için buradaki `QuickCommands` → `Name`)
 - `app.log` — bağlantı olayları ve hatalar
 
 ## Geliştirme
 ```
-dotnet build MYG.UartComManager.slnx
-dotnet test --solution MYG.UartComManager.slnx
+dotnet build MyG.ComManager.slnx
+dotnet test --solution MyG.ComManager.slnx
 ```
 .NET 10 SDK, WPF, CommunityToolkit.Mvvm, System.IO.Ports, System.Management, HidSharp, Velopack.
 
 | Proje | İçerik |
 |---|---|
-| `src/MYG.UartComManager.Core` | Arayüzden bağımsız mantık: HEX/kaçış ayrıştırma, CRC16 Modbus/XOR/toplam, satır birleştirme, metin kodlamaları, Modbus RTU çerçeve/master, Delta DVP adres haritası, register formatları |
-| `src/MYG.UartComManager` | WPF uygulaması: `SerialSession`, `HidSession`, `PortCatalog` (WMI), ayarlar, güncelleme, MVVM |
-| `tests/MYG.UartComManager.Core.Tests` | xUnit v3 testleri (Linux'ta da koşar); Modbus master sahte slave ile uçtan uca (parçalı cevap, zaman aşımı, istisna, yankı, iptal) |
+| `src/MyG.ComManager.Core` | Arayüzden bağımsız mantık: HEX/kaçış ayrıştırma, CRC16 Modbus/XOR/toplam, satır birleştirme, metin kodlamaları, Modbus RTU çerçeve/master, Delta DVP adres haritası, register formatları |
+| `src/MyG.ComManager` | WPF uygulaması: `SerialSession`, `HidSession`, `PortCatalog` (WMI), ayarlar, güncelleme, MVVM |
+| `tests/MyG.ComManager.Core.Tests` | xUnit v3 testleri (Linux'ta da koşar); Modbus master sahte slave ile uçtan uca (parçalı cevap, zaman aşımı, istisna, yankı, iptal) |
 
-`main`'e her push'ta `src/` değiştiyse GitHub Actions `2.0.<çalıştırma no>` sürümünü derleyip Release olarak yayınlar; kurulu programlar bunu otomatik alır. Elle yayın: *Actions → build → Run workflow*. Geliştirme derlemesi (kurulum dışı) güncelleme denetlemez.
+`main`'e her push'ta `src/` değiştiyse GitHub Actions `2.1.<çalıştırma no>` sürümünü derleyip Release olarak yayınlar; kurulu programlar bunu otomatik alır. Elle yayın: *Actions → build → Run workflow*. Geliştirme derlemesi (kurulum dışı) güncelleme denetlemez.
 
 ## Lisanslar
 - [HidSharp](https://www.zer7.com/software/hidsharp) — Apache-2.0

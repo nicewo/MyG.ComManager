@@ -21,7 +21,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  VERSION: 2.0.${{ github.run_number }}
+  # 2.1: MyG.ComManager adına geçiş (2.0.x = eski "UART Com Manager", paket kimliği MYG.UartComManager)
+  VERSION: 2.1.${{ github.run_number }}
   VPK_VERSION: 1.2.161 # Directory.Packages.props'taki Velopack sürümüyle aynı olmalı
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
@@ -40,13 +41,13 @@ jobs:
           global-json-file: global.json
 
       - name: Restore
-        run: dotnet restore MYG.UartComManager.slnx
+        run: dotnet restore MyG.ComManager.slnx
 
       - name: Build
-        run: dotnet build MYG.UartComManager.slnx -c Release --no-restore -p:Version=${{ env.VERSION }}
+        run: dotnet build MyG.ComManager.slnx -c Release --no-restore -p:Version=${{ env.VERSION }}
 
       - name: Test
-        run: dotnet test --solution MYG.UartComManager.slnx -c Release --no-build --output Detailed
+        run: dotnet test --solution MyG.ComManager.slnx -c Release --no-build --output Detailed
 
       - name: Release gerekli mi? (uygulama dosyaları değişti mi)
         id: changes
@@ -64,7 +65,7 @@ jobs:
             echo "Önceki release yok: ilk release yayınlanacak." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          app=$(git diff --name-only "$last" HEAD | grep -E '^(src/|Directory\.(Build|Packages)\.props$|global\.json$|MYG\.UartComManager\.slnx$)' || true)
+          app=$(git diff --name-only "$last" HEAD | grep -E '^(src/|Directory\.(Build|Packages)\.props$|global\.json$|MyG\.ComManager\.slnx$)' || true)
           if [ -n "$app" ]; then
             echo "release=true" >> "$GITHUB_OUTPUT"
             { echo "**$last** sonrası uygulama dosyaları değişti → release yayınlanacak:"; echo '```'; echo "$app"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
@@ -76,7 +77,7 @@ jobs:
       - name: Publish (win-x64, self-contained)
         if: steps.changes.outputs.release == 'true'
         run: >
-          dotnet publish src/MYG.UartComManager/MYG.UartComManager.csproj
+          dotnet publish src/MyG.ComManager/MyG.ComManager.csproj
           -c Release -r win-x64 --self-contained true
           -p:Version=${{ env.VERSION }} -o publish
 
@@ -87,21 +88,29 @@ jobs:
       - name: Download previous release (delta güncelleme için)
         if: steps.changes.outputs.release == 'true'
         continue-on-error: true # ilk sürümde önceki release yok
-        run: vpk download github --repoUrl https://github.com/${{ github.repository }} --token ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          vpk download github --repoUrl https://github.com/${{ github.repository }} --token ${{ secrets.GITHUB_TOKEN }}
+          # Önceki release eski paket kimliğiyleyse (MYG.UartComManager) delta üretilemez: temiz başla
+          $feed = "Releases/releases.win.json"
+          if ((Test-Path $feed) -and -not (Select-String -Path $feed -Pattern '"PackageId"\s*:\s*"MyG\.ComManager"' -Quiet)) {
+            Write-Host "Önceki release farklı paket kimliğiyle; delta atlanıyor."
+            Remove-Item Releases -Recurse -Force
+          }
 
       - name: Pack
         if: steps.changes.outputs.release == 'true'
         shell: pwsh
         run: |
           git log -1 --pretty=format:"%B" | Out-File -Encoding utf8 release-notes.md
-          vpk pack --packId MYG.UartComManager --packVersion $env:VERSION --packDir publish `
-            --mainExe MYG.UartComManager.exe --packTitle "UART Com Manager" --packAuthors "MYG TECH" `
-            --releaseNotes release-notes.md --icon src/MYG.UartComManager/Assets/app.ico
+          vpk pack --packId MyG.ComManager --packVersion $env:VERSION --packDir publish `
+            --mainExe MyG.ComManager.exe --packTitle "MyG Com Manager" --packAuthors "MYG TECH" `
+            --releaseNotes release-notes.md --icon src/MyG.ComManager/Assets/app.ico
 
       - name: Publish GitHub Release
         if: steps.changes.outputs.release == 'true'
         run: >
           vpk upload github --repoUrl https://github.com/${{ github.repository }}
-          --publish --releaseName "UART Com Manager v${{ env.VERSION }}" --tag v${{ env.VERSION }}
+          --publish --releaseName "MyG Com Manager v${{ env.VERSION }}" --tag v${{ env.VERSION }}
           --targetCommitish ${{ github.sha }}
           --token ${{ secrets.GITHUB_TOKEN }}

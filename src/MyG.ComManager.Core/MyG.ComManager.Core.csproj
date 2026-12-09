@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Arayüzden bağımsız saf mantık (ayrıştırma, CRC, satır birleştirme). Testler Linux'ta da koşar. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>MyG.ComManager.Core</RootNamespace>
+  </PropertyGroup>
+</Project>

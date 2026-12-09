@@ -6,10 +6,10 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AnalysisLevel>latest</AnalysisLevel>
     <Company>MYG TECH</Company>
-    <Product>MYG UART Com Manager</Product>
+    <Product>MyG Com Manager</Product>
     <Copyright>© MYG TECH</Copyright>
-    <!-- CI her main push'unda 2.0.<çalıştırma no> sürümünü verir; yerel derleme 2.0.0 -->
-    <Version>2.0.0</Version>
+    <!-- CI her main push'unda 2.1.<çalıştırma no> sürümünü verir; yerel derleme 2.1.0 -->
+    <Version>2.1.0</Version>
     <!-- WPF projesinin Windows dışı makinelerde (CI/Linux) de derlenebilmesi için -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
   </PropertyGroup>
