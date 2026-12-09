@@ -75,6 +75,17 @@ public sealed class ModbusSettings
 
     // Toplu aktarım
     public bool BulkView { get; set; }
+    public string View { get; set; } = "Live";
+    public bool Ascii { get; set; }
+
+    // Otomatik algılama
+    public bool ScanRtu { get; set; } = true;
+    public bool ScanAscii { get; set; } = true;
+    public bool ScanMks { get; set; } = true;
+    public bool ScanFullBus { get; set; }
+    public bool ScanStopOnFirst { get; set; } = true;
+    public int ScanMarginMs { get; set; } = 50;
+    public int ScanListenMs { get; set; } = 1500;
     public int BulkSourceSlave { get; set; } = 1;
     public ModbusFunction BulkFunction { get; set; } = ModbusFunction.ReadHoldingRegisters;
     public string BulkAddress { get; set; } = "0";

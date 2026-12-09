@@ -8,6 +8,8 @@ namespace MyG.ComManager.ViewModels;
 
 public enum BulkRowStatus { None, Written, Verified, Mismatch, Error }
 
+public enum ModbusView { Live, Bulk, Scan }
+
 /// <summary>Toplu aktarım tablosunda bir adres; değer elle düzenlenebilir.</summary>
 public sealed partial class BulkRow : ObservableObject
 {
@@ -116,11 +118,16 @@ public sealed partial class ModbusViewModel
 
     public ObservableCollection<BulkRow> BulkRows { get; } = [];
 
+    /// <summary>Modbus sayfasının alt sekmesi.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsLiveView))]
-    public partial bool IsBulkView { get; set; }
+    [NotifyPropertyChangedFor(nameof(IsLiveView), nameof(IsBulkView), nameof(IsScanView), nameof(IsNotScanView))]
+    public partial ModbusView View { get; set; }
 
-    public bool IsLiveView => !IsBulkView;
+    public bool IsNotScanView => View != ModbusView.Scan;
+
+    public bool IsLiveView => View == ModbusView.Live;
+    public bool IsBulkView => View == ModbusView.Bulk;
+    public bool IsScanView => View == ModbusView.Scan;
 
     [ObservableProperty] public partial string BulkSlaveText { get; set; } = "1";
 
@@ -159,7 +166,7 @@ public sealed partial class ModbusViewModel
 
     private void LoadBulkSettings()
     {
-        IsBulkView = _s.BulkView;
+        View = Enum.TryParse<ModbusView>(_s.View, out var v) ? v : _s.BulkView ? ModbusView.Bulk : ModbusView.Live;
         BulkSlaveText = _s.BulkSourceSlave.ToString(CultureInfo.InvariantCulture);
         BulkFunction = ReadFunctions.Any(o => o.Value == _s.BulkFunction) ? _s.BulkFunction : ModbusFunction.ReadHoldingRegisters;
         BulkAddressText = _s.BulkAddress;
@@ -175,10 +182,11 @@ public sealed partial class ModbusViewModel
         };
     }
 
-    partial void OnIsBulkViewChanged(bool value)
+    partial void OnViewChanged(ModbusView value)
     {
-        _s.BulkView = value;
-        if (value) IsPolling = false;
+        _s.View = value.ToString();
+        _s.BulkView = value == ModbusView.Bulk;
+        if (value != ModbusView.Live) IsPolling = false;
     }
 
     partial void OnBulkSlaveTextChanged(string value)

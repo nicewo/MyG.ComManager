@@ -38,6 +38,8 @@ public sealed class SerialSession : IAsyncDisposable
             ReadTimeout = SerialPort.InfiniteTimeout,
             WriteTimeout = 3000,
             ReadBufferSize = 1 << 16,
+            // Parite hatalı baytları '?' (0x3F) ile değiştirme: ham veri görünsün (Modbus/algılama için şart)
+            ParityReplace = 0,
             WriteBufferSize = 1 << 14,
         };
     }

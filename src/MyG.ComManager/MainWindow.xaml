@@ -633,15 +633,24 @@
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
-                        <!-- Alt sekme: İzleme / Toplu aktarım -->
+                        <!-- Alt sekme: İzleme / Toplu aktarım / Otomatik algıla -->
                         <Border Style="{StaticResource SegmentHost}" HorizontalAlignment="Left" Padding="2" Margin="0,0,0,10">
                             <StackPanel Orientation="Horizontal">
                                 <RadioButton x:Name="ModbusLive" Style="{StaticResource Segment}" GroupName="ModbusView" Padding="12,3" Checked="OnModbusLive"
-                                             IsEnabled="{Binding IsBulkIdle}">
+                                             IsEnabled="{Binding IsBulkIdle}" ToolTip="Tek tek okuma / sürekli okuma / tekil yazma">
                                     <TextBlock Text="İzleme / tekil yazma" FontSize="12" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
                                 </RadioButton>
-                                <RadioButton x:Name="ModbusBulkTab" Style="{StaticResource Segment}" GroupName="ModbusView" Padding="12,3" Checked="OnModbusBulk">
+                                <RadioButton x:Name="ModbusBulkTab" Style="{StaticResource Segment}" GroupName="ModbusView" Padding="12,3" Checked="OnModbusBulk"
+                                             IsEnabled="{Binding Scan.IsIdle}">
                                     <TextBlock Text="Toplu aktarım (oku · CSV · yaz)" FontSize="12" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+                                </RadioButton>
+                                <RadioButton x:Name="ModbusScanTab" Style="{StaticResource Segment}" GroupName="ModbusView" Padding="12,3" Checked="OnModbusScan"
+                                             IsEnabled="{Binding IsBulkIdle}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" FontSize="11" Margin="0,0,6,0"
+                                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+                                        <TextBlock Text="Otomatik algıla" FontSize="12" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+                                    </StackPanel>
                                 </RadioButton>
                             </StackPanel>
                         </Border>
@@ -702,6 +711,8 @@
                                               ToolTip="32 bit değerlerde düşük word önce (Delta DVP ve birçok cihaz böyle saklar)" />
                                 <ToggleButton Style="{StaticResource PillToggle}" Content="Delta adları" IsChecked="{Binding ShowDelta}" Margin="0,0,6,4"
                                               ToolTip="Tabloda Delta DVP karşılığını göster (D100, M10, X7…)" />
+                                <ToggleButton Style="{StaticResource PillToggle}" Content="ASCII kipi" IsChecked="{Binding Ascii}" Margin="0,0,6,4"
+                                              ToolTip="Modbus ASCII (':' + HEX + LRC + CR LF). Kapalıyken RTU. Delta DVP fabrika ayarı ASCII 9600 7E1." />
                                 <ToggleButton Style="{StaticResource PillToggle}" Content="Yankıyı atla" IsChecked="{Binding SkipEcho}" Margin="0,0,6,4"
                                               ToolTip="Dönüştürücü gönderdiği çerçeveyi geri okuyorsa (2 telli, otomatik yönsüz bazı adaptörler) aç" />
                             </WrapPanel>
@@ -789,7 +800,8 @@
                         </StackPanel>
 
                         <!-- Durum -->
-                        <Border Grid.Row="2" Margin="0,10,0,10" Padding="12,7" CornerRadius="6" BorderThickness="1">
+                        <Border Grid.Row="2" Margin="0,10,0,10" Padding="12,7" CornerRadius="6" BorderThickness="1"
+                                Visibility="{Binding IsNotScanView, Converter={StaticResource BoolToVis}}">
                             <Border.Style>
                                 <Style TargetType="Border">
                                     <Setter Property="Background" Value="#14261C" />
@@ -828,7 +840,7 @@
                         </Border>
 
                         <!-- Tablo + trafik -->
-                        <Grid Grid.Row="3">
+                        <Grid Grid.Row="3" Visibility="{Binding IsNotScanView, Converter={StaticResource BoolToVis}}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="3*" MinWidth="300" />
                                 <ColumnDefinition Width="12" />
@@ -1109,6 +1121,192 @@
                                 <TextBlock Style="{StaticResource Hint}" Text="{Binding WriteHint}" Margin="2,2,0,0" />
                             </StackPanel>
                         </Border>
+                        <!-- Otomatik algılama -->
+                        <Border Grid.Row="1" Grid.RowSpan="4" Visibility="{Binding IsScanView, Converter={StaticResource BoolToVis}}">
+                            <Grid DataContext="{Binding Scan}">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+
+                                <!-- Seçenekler -->
+                                <WrapPanel IsEnabled="{Binding IsIdle}">
+                                    <TextBlock Text="Protokoller" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,10,6" />
+                                    <CheckBox Content="Modbus RTU" IsChecked="{Binding ScanRtu}" Margin="0,0,14,6" ToolTip="8E1, 8N1, 8O1, 8N2" />
+                                    <CheckBox Content="Modbus ASCII" IsChecked="{Binding ScanAscii}" Margin="0,0,14,6" ToolTip="7E1, 7O1, 8N1, 8E1 (Delta DVP fabrika ayarı ASCII 9600 7E1)" />
+                                    <CheckBox Content="MKS servo (FA/FB)" IsChecked="{Binding ScanMks}" Margin="0,0,22,6"
+                                              ToolTip="MKS SERVO42D/57D Modbus kapalıyken kendi protokolü; 25000 ve 256000 baud da denenir" />
+                                    <CheckBox Content="Bulunca tüm hattı tara (1–247)" IsChecked="{Binding FullBus}" Margin="0,0,14,6"
+                                              ToolTip="Hızlı tarama yalnız Slave kutusundaki adres + 1, 2, 3'ü dener. Bu açıkken cevap veren ayarda tüm adresler taranır (yaklaşık 15–30 sn)." />
+                                    <CheckBox Content="İlk bulunan ayarda dur" IsChecked="{Binding StopOnFirst}" Margin="0,0,14,6" />
+                                </WrapPanel>
+                                <WrapPanel Grid.Row="1" Margin="0,4,0,0">
+                                    <Button Style="{StaticResource PrimaryButton}" Command="{Binding StartActiveCommand}" Padding="16,7" Margin="0,0,8,6"
+                                            ToolTip="Her ayarda zararsız bir okuma sorgusu gönderir (03, adres 0, 1 register). Yazma yapmaz.">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" Foreground="#0B1220" Margin="0,0,7,0" />
+                                            <TextBlock Text="Tara" Foreground="#0B1220" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Command="{Binding StartListenCommand}" Padding="14,7" Margin="0,0,8,6"
+                                            ToolTip="Hiçbir şey göndermez: hatta konuşan bir master (PLC/HMI) varsa çerçevelerinden ayarı bulur">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Style="{StaticResource Icon}" Text="&#xE7F6;" Margin="0,0,7,0" />
+                                            <TextBlock Text="Sadece dinle" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Style="{StaticResource DangerButton}" Content="Durdur" Command="{Binding StopCommand}" Padding="14,7" Margin="0,0,16,6"
+                                            Visibility="{Binding IsScanning, Converter={StaticResource BoolToVis}}" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,14,6" IsEnabled="{Binding IsIdle}">
+                                        <TextBlock Text="Cevap payı" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                        <TextBox Text="{Binding MarginText, UpdateSourceTrigger=PropertyChanged}" Width="52" Padding="6,3" FontFamily="{StaticResource Mono}" FontSize="12"
+                                                 ToolTip="Cihazın düşünme süresi için hat süresine eklenen bekleme. Yavaş cihazlarda 150–300 yap." />
+                                        <TextBlock Text="ms" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="4,0,0,0" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6" IsEnabled="{Binding IsIdle}">
+                                        <TextBlock Text="Dinleme" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                        <TextBox Text="{Binding ListenText, UpdateSourceTrigger=PropertyChanged}" Width="60" Padding="6,3" FontFamily="{StaticResource Mono}" FontSize="12"
+                                                 ToolTip="Sadece dinle'de her ayarda bekleme süresi" />
+                                        <TextBlock Text="ms / ayar" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="4,0,0,0" />
+                                    </StackPanel>
+                                </WrapPanel>
+
+                                <!-- İlerleme + özet -->
+                                <StackPanel Grid.Row="2" Margin="0,6,0,10">
+                                    <Grid Visibility="{Binding IsScanning, Converter={StaticResource BoolToVis}}" Margin="0,0,0,6">
+                                        <ProgressBar Value="{Binding Progress, Mode=OneWay}" Minimum="0" Maximum="1" Height="6">
+                                            <ProgressBar.Template>
+                                                <ControlTemplate TargetType="ProgressBar">
+                                                    <Border Background="{StaticResource Input}" CornerRadius="3">
+                                                        <Grid>
+                                                            <Border x:Name="PART_Track" />
+                                                            <Border x:Name="PART_Indicator" Background="{StaticResource Accent}" CornerRadius="3" HorizontalAlignment="Left" />
+                                                        </Grid>
+                                                    </Border>
+                                                </ControlTemplate>
+                                            </ProgressBar.Template>
+                                        </ProgressBar>
+                                    </Grid>
+                                    <TextBlock Text="{Binding ProgressText}" Style="{StaticResource Hint}" FontFamily="{StaticResource Mono}" FontSize="11" />
+                                    <Border Margin="0,6,0,0" Padding="12,7" CornerRadius="6" Background="#1A1E23" BorderBrush="{StaticResource CardBorder}" BorderThickness="1">
+                                        <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" />
+                                    </Border>
+                                </StackPanel>
+
+                                <!-- Sonuçlar + günlük -->
+                                <Grid Grid.Row="3">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="3*" MinWidth="320" />
+                                        <ColumnDefinition Width="12" />
+                                        <ColumnDefinition Width="2*" MinWidth="220" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Background="{StaticResource Input}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="6">
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="*" />
+                                            </Grid.RowDefinitions>
+                                            <Border BorderBrush="{StaticResource CardBorder}" BorderThickness="0,0,0,1" Padding="10,7">
+                                                <DockPanel>
+                                                    <TextBlock DockPanel.Dock="Left" Text="AYAR" Width="96" FontSize="11" Foreground="{StaticResource Muted}" />
+                                                    <TextBlock DockPanel.Dock="Left" Text="PROTOKOL" Width="112" FontSize="11" Foreground="{StaticResource Muted}" />
+                                                    <TextBlock DockPanel.Dock="Left" Text="SLAVE" Width="50" FontSize="11" Foreground="{StaticResource Muted}" />
+                                                    <TextBlock DockPanel.Dock="Left" Text="SÜRE" Width="64" FontSize="11" Foreground="{StaticResource Muted}" />
+                                                    <TextBlock Text="SONUÇ" FontSize="11" Foreground="{StaticResource Muted}" />
+                                                </DockPanel>
+                                            </Border>
+                                            <ListBox Grid.Row="1" ItemsSource="{Binding Hits}" Background="Transparent" BorderThickness="0" Padding="4"
+                                                     FontFamily="{StaticResource Mono}" FontSize="12" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                                <ListBox.ItemContainerStyle>
+                                                    <Style TargetType="ListBoxItem">
+                                                        <Setter Property="Padding" Value="6,4" />
+                                                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                                        <Setter Property="Template">
+                                                            <Setter.Value>
+                                                                <ControlTemplate TargetType="ListBoxItem">
+                                                                    <Border x:Name="B" Background="Transparent" Padding="{TemplateBinding Padding}" CornerRadius="3">
+                                                                        <ContentPresenter />
+                                                                    </Border>
+                                                                    <ControlTemplate.Triggers>
+                                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                                            <Setter TargetName="B" Property="Background" Value="#1B2026" />
+                                                                        </Trigger>
+                                                                    </ControlTemplate.Triggers>
+                                                                </ControlTemplate>
+                                                            </Setter.Value>
+                                                        </Setter>
+                                                    </Style>
+                                                </ListBox.ItemContainerStyle>
+                                                <ListBox.ItemTemplate>
+                                                    <DataTemplate DataType="{x:Type vm:ScanHit}">
+                                                        <DockPanel>
+                                                            <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Padding="10,3" Margin="8,0,0,0" FontSize="12"
+                                                                    Content="Bağlan" ToolTip="Soldaki ayarları ve Modbus sayfasını bu sonuca göre doldur ve bağlan"
+                                                                    Command="{Binding DataContext.ConnectCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                                                    CommandParameter="{Binding}" />
+                                                            <TextBlock DockPanel.Dock="Left" Text="{Binding Settings}" Width="96" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                            <TextBlock DockPanel.Dock="Left" Text="{Binding ProtocolLabel}" Width="112" Foreground="{StaticResource AccentHover}" VerticalAlignment="Center" />
+                                                            <TextBlock DockPanel.Dock="Left" Text="{Binding SlaveText}" Width="50" Foreground="{StaticResource Orange}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                            <TextBlock DockPanel.Dock="Left" Text="{Binding TimeText}" Width="64" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
+                                                            <StackPanel VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding Result}" TextWrapping="Wrap" Foreground="{StaticResource Green}" />
+                                                                <TextBlock Text="{Binding EchoText}" FontSize="11" Foreground="{StaticResource Yellow}" />
+                                                            </StackPanel>
+                                                        </DockPanel>
+                                                    </DataTemplate>
+                                                </ListBox.ItemTemplate>
+                                            </ListBox>
+                                            <TextBlock Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" TextAlignment="Center"
+                                                       Foreground="{StaticResource Dim}" TextWrapping="Wrap" Margin="20"
+                                                       Text="Bulunan cihazlar burada listelenir.">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding HasHits}" Value="False">
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </Grid>
+                                    </Border>
+                                    <Border Grid.Column="2" Background="{StaticResource Input}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="6">
+                                        <ListBox x:Name="ScanLog" ItemsSource="{Binding Log}" Background="Transparent" BorderThickness="0" Padding="4"
+                                                 FontFamily="{StaticResource Mono}" FontSize="12" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                                 VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel">
+                                            <ListBox.ItemContainerStyle>
+                                                <Style TargetType="ListBoxItem">
+                                                    <Setter Property="Padding" Value="4,2" />
+                                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                                    <Setter Property="Template">
+                                                        <Setter.Value>
+                                                            <ControlTemplate TargetType="ListBoxItem">
+                                                                <Border Background="Transparent" Padding="{TemplateBinding Padding}">
+                                                                    <ContentPresenter />
+                                                                </Border>
+                                                            </ControlTemplate>
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                </Style>
+                                            </ListBox.ItemContainerStyle>
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate DataType="{x:Type vm:TerminalLine}">
+                                                    <DockPanel>
+                                                        <TextBlock DockPanel.Dock="Left" Text="{Binding TimeText}" Foreground="{StaticResource Dim}" Margin="0,0,8,0" />
+                                                        <TextBlock Text="{Binding Display}" Style="{StaticResource LineText}" TextWrapping="Wrap" />
+                                                    </DockPanel>
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
+                                        </ListBox>
+                                    </Border>
+                                </Grid>
+                            </Grid>
+                        </Border>
+
                         <!-- Toplu: hedef -->
                         <Border Grid.Row="4" Margin="0,12,0,0" Padding="12,10" CornerRadius="8" Background="#1A1E23" BorderBrush="{StaticResource CardBorder}" BorderThickness="1"
                                 Visibility="{Binding IsBulkView, Converter={StaticResource BoolToVis}}">

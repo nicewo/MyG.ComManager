@@ -8,6 +8,7 @@ using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MyG.ComManager.Core;
+using MyG.ComManager.Core.Modbus;
 using MyG.ComManager.Services;
 
 namespace MyG.ComManager.ViewModels;
@@ -84,6 +85,8 @@ public sealed partial class MainViewModel : ObservableObject
         PeriodText = _s.PeriodMs.ToString(CultureInfo.InvariantCulture);
         IsModbusPage = _s.Page == "Modbus";
         Modbus = new ModbusViewModel(() => _serial, _s.Modbus, _settingsService.Save);
+        Modbus.Scan = new ScanViewModel(_s.Modbus, () => SelectedPort?.Name, () => Modbus.SlaveText, ReleasePortAsync, ApplyScanHitAsync,
+            _settingsService.Save);
         foreach (var q in _s.QuickCommands) QuickCommands.Add(q);
         QuickCommands.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasQuickCommands));
 
@@ -480,6 +483,11 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private async Task ToggleConnectionAsync()
     {
+        if (Modbus.Scan?.IsScanning == true)
+        {
+            AddMessage(LineKind.Warn, "Otomatik algılama sürüyor; önce Durdur'a bas.");
+            return;
+        }
         switch (State)
         {
             case LinkState.Connected:
@@ -594,6 +602,55 @@ public sealed partial class MainViewModel : ObservableObject
             AddMessage(LineKind.Info, "HID raporları için HEX görünüm açıldı.");
         }
         _settingsService.Save();
+    }
+
+    /// <summary>Algılama portu kendisi açacağı için açık bağlantıyı kapatır.</summary>
+    private async Task ReleasePortAsync()
+    {
+        if (Mode != ConnectionMode.Serial) Mode = ConnectionMode.Serial;
+        if (State == LinkState.Connected)
+        {
+            await DisconnectAsync();
+            AddMessage(LineKind.Info, "Otomatik algılama için bağlantı kapatıldı.");
+        }
+        else if (State == LinkState.Reconnecting)
+        {
+            _reconnectTimer.Stop();
+            State = LinkState.Disconnected;
+        }
+    }
+
+    /// <summary>Algılamada bulunan ayarları sol tarafa ve Modbus sayfasına uygular, bağlanır.</summary>
+    private async Task ApplyScanHitAsync(ScanHit hit)
+    {
+        if (State != LinkState.Disconnected) await ReleasePortAsync();
+        var c = hit.Combo;
+        Mode = ConnectionMode.Serial;
+        BaudText = c.BaudRate.ToString(CultureInfo.InvariantCulture);
+        DataBits = c.DataBits;
+        Parity = c.Parity switch { SerialParity.Even => System.IO.Ports.Parity.Even, SerialParity.Odd => System.IO.Ports.Parity.Odd, _ => System.IO.Ports.Parity.None };
+        StopBits = c.StopBits == 2 ? System.IO.Ports.StopBits.Two : System.IO.Ports.StopBits.One;
+        Handshake = System.IO.Ports.Handshake.None;
+
+        if (c.Protocol == ScanProtocol.Mks)
+        {
+            IsModbusPage = false;
+            SendHex = true;
+            Checksum = ChecksumKind.Sum8;
+            ShowHex = true;
+            SendText = $"FA {hit.Slave:X2} 30";
+            AddMessage(LineKind.Info, $"MKS sürücü (adres {hit.Slave}) Modbus kapalı: kendi protokolü için Terminal hazırlandı " +
+                "(HEX + toplam). 'FA adr 30' encoder okur. Modbus'u açmak için sürücü menüsünden Mb_RTU → Enable.");
+        }
+        else
+        {
+            Modbus.SlaveText = hit.SlaveText;
+            Modbus.Ascii = c.Protocol == ScanProtocol.Ascii;
+            Modbus.SkipEcho = hit.Echo;
+            Modbus.View = ModbusView.Live;
+            IsModbusPage = true;
+        }
+        await ConnectSerialAsync(quiet: false);
     }
 
     private async Task DisconnectAsync()

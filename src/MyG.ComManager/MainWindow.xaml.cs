@@ -35,16 +35,20 @@ public partial class MainWindow : Window
 
         ModeSerial.IsChecked = vm.Mode == ConnectionMode.Serial;
         ModeHid.IsChecked = vm.Mode == ConnectionMode.Hid;
-        ModbusLive.IsChecked = !vm.Modbus.IsBulkView;
-        ModbusBulkTab.IsChecked = vm.Modbus.IsBulkView;
-        BulkMulti.IsChecked = !vm.Modbus.BulkSingleWrites;
-        BulkSingle.IsChecked = vm.Modbus.BulkSingleWrites;
+        SyncRadios();
+        // Görünüm modeli kipleri kendisi değiştirebilir (ör. algılama sonucu "Bağlan"): seçim düğmelerini eşitle
+        vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(MainViewModel.Mode) or nameof(MainViewModel.IsModbusPage) or nameof(MainViewModel.SendHex)) SyncRadios();
+        };
+        vm.Modbus.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(ModbusViewModel.View) or nameof(ModbusViewModel.BulkSingleWrites)) SyncRadios();
+        };
+        if (vm.Modbus.Scan is { } scan) scan.LogAdded += () => ScrollToEnd(ScanLog);
         vm.Modbus.Confirm = question =>
             MessageBox.Show(this, question, "Toplu yazma onayı", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
-        PageTerminal.IsChecked = !vm.IsModbusPage;
-        PageModbus.IsChecked = vm.IsModbusPage;
-        SendTextMode.IsChecked = !vm.SendHex;
-        SendHexMode.IsChecked = vm.SendHex;
+
 
         // Takma/çıkarma olayları art arda gelir: son olaydan 600 ms sonra bir kez yenile
         _deviceDebounce = new DispatcherTimer(TimeSpan.FromMilliseconds(600), DispatcherPriority.Background, async (_, _) =>
@@ -220,9 +224,29 @@ public partial class MainWindow : Window
         catch (COMException) { }
     }
 
-    private void OnModbusLive(object sender, RoutedEventArgs e) => _vm.Modbus.IsBulkView = false;
+    private void OnModbusLive(object sender, RoutedEventArgs e) => _vm.Modbus.View = ModbusView.Live;
 
-    private void OnModbusBulk(object sender, RoutedEventArgs e) => _vm.Modbus.IsBulkView = true;
+    private void OnModbusBulk(object sender, RoutedEventArgs e) => _vm.Modbus.View = ModbusView.Bulk;
+
+    private void OnModbusScan(object sender, RoutedEventArgs e) => _vm.Modbus.View = ModbusView.Scan;
+
+    private void SyncRadios()
+    {
+        ModeSerial.IsChecked = _vm.Mode == ConnectionMode.Serial;
+        ModeHid.IsChecked = _vm.Mode == ConnectionMode.Hid;
+        PageTerminal.IsChecked = !_vm.IsModbusPage;
+        PageModbus.IsChecked = _vm.IsModbusPage;
+        SendTextMode.IsChecked = !_vm.SendHex;
+        SendHexMode.IsChecked = _vm.SendHex;
+        ModbusLive.IsChecked = _vm.Modbus.View == ModbusView.Live;
+        ModbusBulkTab.IsChecked = _vm.Modbus.View == ModbusView.Bulk;
+        ModbusScanTab.IsChecked = _vm.Modbus.View == ModbusView.Scan;
+        BulkMulti.IsChecked = !_vm.Modbus.BulkSingleWrites;
+        BulkSingle.IsChecked = _vm.Modbus.BulkSingleWrites;
+    }
+
+    private void ScrollToEnd(ListBox list) =>
+        Dispatcher.BeginInvoke(() => FindChild<ScrollViewer>(list)?.ScrollToEnd(), DispatcherPriority.Background);
 
     private void OnBulkMulti(object sender, RoutedEventArgs e) => _vm.Modbus.BulkSingleWrites = false;
 

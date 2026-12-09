@@ -56,6 +56,7 @@ public sealed partial class ModbusViewModel : ObservableObject
     private readonly Action _save;
     private readonly SemaphoreSlim _bus = new(1, 1);
     private readonly TerminalFormat _hex = new() { ShowHex = true };
+    private readonly TerminalFormat _text = new() { Encoding = System.Text.Encoding.ASCII, ShowControl = false };
     private CancellationTokenSource? _pollCts;
 
     // Tablodaki son okuma (format değişince yeniden okumadan yeniden yazmak için)
@@ -66,6 +67,9 @@ public sealed partial class ModbusViewModel : ObservableObject
     public event Action? TrafficAdded;
 
     public ModbusMaster Master { get; } = new();
+
+    /// <summary>Otomatik algılama (ana görünüm modeli oluşturur; portu o yönetir).</summary>
+    public ScanViewModel? Scan { get; set; }
 
     public ModbusViewModel(Func<SerialSession?> session, ModbusSettings settings, Action save)
     {
@@ -82,6 +86,7 @@ public sealed partial class ModbusViewModel : ObservableObject
         PollText = settings.PollMs.ToString(CultureInfo.InvariantCulture);
         TimeoutText = settings.TimeoutMs.ToString(CultureInfo.InvariantCulture);
         SkipEcho = settings.SkipEcho;
+        Ascii = settings.Ascii;
         ShowTraffic = settings.ShowTraffic;
         WriteFunction = WriteFunctions.Any(o => o.Value == settings.WriteFunction) ? settings.WriteFunction : ModbusFunction.WriteSingleRegister;
         WriteAddressText = settings.WriteAddress;
@@ -143,6 +148,13 @@ public sealed partial class ModbusViewModel : ObservableObject
     [ObservableProperty] public partial string PollText { get; set; } = "500";
     [ObservableProperty] public partial string TimeoutText { get; set; } = "500";
     [ObservableProperty] public partial bool SkipEcho { get; set; }
+
+    /// <summary>Modbus ASCII kipi (Delta DVP fabrika ayarı gibi cihazlar için).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ModeLabel))]
+    public partial bool Ascii { get; set; }
+
+    public string ModeLabel => Ascii ? "ASCII" : "RTU";
     [ObservableProperty] public partial bool ShowTraffic { get; set; }
 
     [ObservableProperty]
@@ -216,6 +228,12 @@ public sealed partial class ModbusViewModel : ObservableObject
     partial void OnTimeoutTextChanged(string value)
     {
         if (int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var ms) && ms >= 20) _s.TimeoutMs = ms;
+    }
+
+    partial void OnAsciiChanged(bool value)
+    {
+        _s.Ascii = value;
+        Master.Ascii = value;
     }
 
     partial void OnSkipEchoChanged(bool value)
@@ -503,7 +521,7 @@ public sealed partial class ModbusViewModel : ObservableObject
     private void AddTraffic(LineKind kind, byte[] data)
     {
         if (!ShowTraffic) return;
-        Traffic.Add(TerminalLine.Data(DateTime.Now, kind, _hex, data));
+        Traffic.Add(TerminalLine.Data(DateTime.Now, kind, Ascii ? _text : _hex, data));
         TrimTraffic();
     }
 
