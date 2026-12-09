@@ -21,6 +21,11 @@ Setup/build/run/test, troubleshooting, known limitations, release checklist and 
 ## Acceptance
 Reproducible documented build/tests; clear project scope; critical risks fixed or tracked; core behavior verified; limitations honest.
 ## Checklist
-- [ ] Audit  - [ ] Roadmap approved  - [ ] Hygiene baseline  - [ ] Milestones verified  - [ ] Release docs
+- [x] Audit  - [x] Roadmap approved  - [x] Hygiene baseline  - [ ] Milestones verified (donanım testi bekliyor)  - [x] Release docs
 ## First task for Claude
 Read this plan and the entire repo. Return evidence-based audit and roadmap only. Make no edits.
+
+## Durum (Aralık 2026)
+Kullanıcı onayıyla uygulama baştan yazıldı (.NET 10, MVVM, Core + testler, Velopack ile GitHub Releases otomatik güncelleme).
+Denetimde bulunan sorunlar ve çözümleri README → "Eski sürümden farkı" bölümünde.
+Core mantığı birim testli (xUnit v3). Seri port / HID davranışı gerçek donanımda henüz doğrulanmadı.

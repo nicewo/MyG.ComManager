@@ -1,73 +1,79 @@
-# UART / HID Communication Manager
-
-<p align="center">
-  <strong>Windows tool for serial-port and USB HID devices</strong><br>
-  Pick a COM port, send serial data and watch incoming data from a WPF interface.
-</p>
-
-<p align="center">
-  <img alt=".NET" src="https://img.shields.io/badge/.NET-8.0%20Windows-512BD4?logo=dotnet&logoColor=white">
-  <img alt="UI" src="https://img.shields.io/badge/UI-WPF-0078D4?logo=windows&logoColor=white">
-  <img alt="UART" src="https://img.shields.io/badge/Communication-UART%20%2F%20COM-008080">
-  <img alt="HID" src="https://img.shields.io/badge/USB-HID-555555">
-</p>
-
-🇹🇷 [Türkçe README](README.tr.md)
+<div align="center">
+  <a href="https://myusufgultekin.web.app/"><img src="./assets/myg-project-banner.svg" alt="UART COM MANAGER — MYG Tech" width="100%"></a>
+  <p><a href="https://github.com/nicewo/UartComManager/releases/latest"><img src="https://img.shields.io/github/v/release/nicewo/UartComManager?style=for-the-badge&label=LATEST%20RELEASE" alt="Latest release"></a> <a href="https://github.com/nicewo/UartComManager/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/nicewo/UartComManager/build.yml?style=for-the-badge&label=BUILD" alt="Build"></a> <img src="https://img.shields.io/badge/WINDOWS-10%2F11-2563EB?style=for-the-badge&logo=windows&logoColor=white" alt="Windows"></p>
+  <p><a href="https://myusufgultekin.web.app/">MYG TECH</a> · <a href="https://github.com/nicewo">GitHub Profile</a></p>
+</div>
 
 ---
 
-## Overview
+<p align="center">
+  <img src="assets/app-256.png" width="128" alt="UART Com Manager">
+</p>
 
-UartComManager is a C# WPF desktop application for working with serial-port and HID devices on Windows. It lists COM ports, lets you pick a baud rate, opens and closes the connection, sends serial data and shows received data live. A helper view lists connected USB HID devices.
+<h1 align="center">UART Com Manager</h1>
 
-It was built as a bench tool for testing embedded boards and industrial devices (MCU firmware, sensor modules, PLC-side serial links) without a terminal program.
+<p align="center">
+  <b>Gömülü kart, PLC ve saha cihazları için Windows seri port + USB HID terminali</b><br>
+  MYG Tech tarafından geliştirilmektedir.
+</p>
 
-## Features
+<p align="center">
+  <a href="https://github.com/nicewo/UartComManager/releases/latest"><b>⬇ İndir (Setup.exe)</b></a>
+</p>
 
-- 🔌 Lists available COM ports
-- ⚙️ Common baud rates from 9600 to 115200
-- 📤 Sends text to the serial port
-- 📥 Shows incoming serial data live
-- 📜 Auto-scroll and clear for the receive view
-- 🔎 Lists USB HID devices with VID/PID and description
-- ⚠️ Warns when the serial device disconnects
+---
 
-## Tech stack
+## Kurulum
 
-- C# / .NET 8 for Windows
-- WPF
-- System.IO.Ports
-- HidLibrary.Unofficial
-- System.Management
+[Releases](https://github.com/nicewo/UartComManager/releases/latest) sayfasından **`MYG.UartComManager-win-Setup.exe`** indirip çalıştır. Kurulum yönetici izni istemez (kullanıcı klasörüne kurulur), .NET gömülüdür.
 
-## Build
+Açılışta internet varsa GitHub'daki son sürüm denetlenir ve arka planda indirilir. Üstte turuncu bant çıkınca **Şimdi yeniden başlat ve kur** → güncellenir. Basmazsan program kapanınca sessizce kurulur.
 
-1. Install the .NET 8 SDK on Windows.
-2. Open `UartComManager.sln` in Visual Studio.
-3. Restore NuGet packages.
-4. Build in Release.
+## Ne yapar
 
-Command line:
+| Bölüm | İş |
+|---|---|
+| **Seri port** | COM portlar Windows'taki cihaz adıyla listelenir (`COM5 · USB-SERIAL CH340`, üretici, VID/PID). Cihaz takılıp çıkarılınca liste kendiliğinden yenilenir. Baud listeden seçilir ya da elle yazılır (50 – 20 000 000). Veri biti 5–8, parite N/E/O/M/S, stop biti 1/1.5/2, akış kontrolü yok / RTS-CTS / XON-XOFF. |
+| **Kopunca yeniden bağlan** | USB-seri dönüştürücü çekilince bağlantı koptu diye işaretlenir; aynı port geri takılınca aynı ayarlarla kendiliğinden bağlanır. |
+| **Kontrol hatları** | DTR ve RTS bağlıyken canlı açılıp kapatılabilir (Arduino DTR ile reset atar). CTS / DSR / DCD girişleri 250 ms'de bir okunup yanar. |
+| **USB HID** | HID cihazları VID:PID, ürün adı, üretici, seri no ve rapor boyutlarıyla listelenir. Bağlanınca her giriş raporu ayrı satırda HEX görünür. Çıkış raporu gönderilir: rapor kimliği + veri, cihazın rapor boyutuna sıfırla tamamlanır. Klavye/fare gibi Windows'un tuttuğu cihazlar açılamaz. |
+| **Terminal** | RX yeşil, TX turuncu etiketle; program mesajları gri/sarı/kırmızı. Zaman damgası (ms), HEX görünüm, kontrol karakterlerini `⟨0D⟩` biçiminde gösterme, TX'i gizle/göster, otomatik kaydırma. Parça parça gelen veri satırda birleştirilir: LF'de yeni satır ve/veya **paket boşluğu** (varsayılan 100 ms veri gelmezse yeni satır). Son 5000 satır tutulur, liste sanal (yüksek baud'da donmaz). RX/TX bayt sayacı. |
+| **Gönderme** | Metin ya da HEX (`01 03 00 0A`, `0x01,0x03`, `0103000A`). Metinde kaçış dizileri: `\r \n \t \0 \\ \xHH`. Satır sonu: yok / CR / LF / CR+LF. Sağlama ekleme: **CRC16 Modbus**, XOR, toplam. Periyodik gönderim (ms). ↑ ↓ ile son 50 komut. |
+| **Hızlı komutlar** | Gönderme kutusundaki komut **Kutudakini ekle** ile kaydedilir; tıkla = gönder, sağ tık = kutuya al / sil. |
+| **Metin kodlaması** | UTF-8, Windows-1254 (Türkçe), ASCII, ISO-8859-9, ISO-8859-1. Değiştirince ekrandaki satırlar yeniden çözülür. |
+| **Kaydet / kopyala** | Terminal zaman damgalı `.txt` olarak kaydedilir. Seçili satırlar (Ctrl+C) ya da tümü panoya kopyalanır. Ctrl+L = temizle. |
 
-```powershell
-dotnet restore .\UartComManager.sln
-dotnet build .\UartComManager.sln -c Release
+Aynı anda birden fazla kopya açılabilir (iki ayrı portu yan yana izlemek için).
+
+### Eski sürümden farkı
+Önceki tek pencerelik sürüm (`UartComManager/`, .NET 8, code-behind) baştan yazıldı:
+- Okuma `DataReceived` + `Dispatcher.Invoke` yerine ayrı bir okuma döngüsünde; ekran 40 ms'de bir toplu güncellenir. Veri akarken port kapatınca arayüz kilitlenmez.
+- USB çekilince `IsOpen` true kalsa bile kopma algılanır (okuma hatası + Windows cihaz değişikliği bildirimi).
+- HID sekmesi artık gerçekten bağlanıp okuyor/yazıyor (HidLibrary yerine HidSharp).
+- Türkçe karakterler bozulmuyor (varsayılan UTF-8, Windows-1254 seçilebilir).
+- Kurulum + GitHub Releases üzerinden otomatik güncelleme.
+
+## Ayarlar ve günlük
+`%AppData%\MYG TECH\UartComManager\`
+- `settings.json` — son port ve ayarlar, görünüm seçenekleri, komut geçmişi, hızlı komutlar (ad düzenlemek için buradaki `QuickCommands` → `Name`)
+- `app.log` — bağlantı olayları ve hatalar
+
+## Geliştirme
 ```
+dotnet build MYG.UartComManager.slnx
+dotnet test --solution MYG.UartComManager.slnx
+```
+.NET 10 SDK, WPF, CommunityToolkit.Mvvm, System.IO.Ports, System.Management, HidSharp, Velopack.
 
-## Usage
+| Proje | İçerik |
+|---|---|
+| `src/MYG.UartComManager.Core` | Arayüzden bağımsız mantık: HEX/kaçış ayrıştırma, CRC16 Modbus/XOR/toplam, satır birleştirme, metin kodlamaları |
+| `src/MYG.UartComManager` | WPF uygulaması: `SerialSession`, `HidSession`, `PortCatalog` (WMI), ayarlar, güncelleme, MVVM |
+| `tests/MYG.UartComManager.Core.Tests` | xUnit v3 testleri (Linux'ta da koşar) |
 
-1. Start the app and select the COM port.
-2. Select the baud rate your device uses.
-3. Click **Connect** to open the port.
-4. Send test data from the send box; received data appears in the receive view.
-5. For HID listing, make sure Windows detects the target device.
+`main`'e her push'ta `src/` değiştiyse GitHub Actions `2.0.<çalıştırma no>` sürümünü derleyip Release olarak yayınlar; kurulu programlar bunu otomatik alır. Elle yayın: *Actions → build → Run workflow*. Geliştirme derlemesi (kurulum dışı) güncelleme denetlemez.
 
-## Notes
-
-- Parity, data bits, stop bits and line terminator are not configurable yet; add them if your device needs non-default framing.
-- Serial data can arrive in fragments; the app currently appends raw text. For protocol work, add packet parsing and timeouts.
-- HID devices can be listed, but full HID read/write is not wired into the main screen yet.
-
-## License
-
-No license file is included. Ask the repository owner before reusing the code.
+## Lisanslar
+- [HidSharp](https://www.zer7.com/software/hidsharp) — Apache-2.0
+- [Velopack](https://github.com/velopack/velopack) — MIT
+- [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet) — MIT

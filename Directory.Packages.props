@@ -1,0 +1,16 @@
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <!-- USB HID okuma/yazma; Apache-2.0 lisanslı -->
+    <PackageVersion Include="HidSharp" Version="2.6.4" />
+    <PackageVersion Include="System.IO.Ports" Version="11.0.1" />
+    <!-- COM portların cihaz adı / VID-PID bilgisi (WMI) -->
+    <PackageVersion Include="System.Management" Version="11.0.1" />
+    <!-- vpk sürümü .github/workflows/build.yml içindeki VPK_VERSION ile aynı olmalı -->
+    <PackageVersion Include="Velopack" Version="1.2.161" />
+    <PackageVersion Include="xunit.v3" Version="4.0.3" />
+  </ItemGroup>
+</Project>

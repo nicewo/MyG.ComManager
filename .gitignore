@@ -1,12 +1,24 @@
-# Visual Studio
-.vs/
-*.suo
-*.user
-*.userosscache
-*.rsuser
-
-# .NET build output
-[Bb]in/
-[Oo]bj/
+# Derleme çıktıları
+bin/
+obj/
+artifacts/
 TestResults/
+
+# IDE
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.rsuser
+*.DotSettings.user
+
+# Diğer
 *.log
+.DS_Store
+Thumbs.db
+
+# Velopack / publish
+publish/
+Releases/
+release-notes.md

@@ -1,0 +1,107 @@
+name: build
+
+# Her push ve pull request: derle → test et.
+# main'e push'ta, son release'ten bu yana UYGULAMAYI etkileyen bir dosya değiştiyse
+# (src/, Directory.*.props, global.json, slnx) Windows paketi üretilip GitHub Release olarak yayınlanır.
+# Yalnız README / docs / CI değişikliklerinde release çıkmaz; kurulu programlar boşuna güncelleme indirmez.
+# Elle yayın: Actions → build → Run workflow (değişiklik kontrolü atlanır).
+# Kurulu programlar açılışta bu Release'leri denetleyip kendini günceller (Velopack).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write # Release oluşturmak için
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  VERSION: 2.0.${{ github.run_number }}
+  VPK_VERSION: 1.2.161 # Directory.Packages.props'taki Velopack sürümüyle aynı olmalı
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # son release etiketiyle karşılaştırmak için
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore MYG.UartComManager.slnx
+
+      - name: Build
+        run: dotnet build MYG.UartComManager.slnx -c Release --no-restore -p:Version=${{ env.VERSION }}
+
+      - name: Test
+        run: dotnet test --solution MYG.UartComManager.slnx -c Release --no-build --output Detailed
+
+      - name: Release gerekli mi? (uygulama dosyaları değişti mi)
+        id: changes
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "release=true" >> "$GITHUB_OUTPUT"
+            echo "Elle tetiklendi: release yayınlanacak." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          last=$(git describe --tags --abbrev=0 --match 'v*' HEAD 2>/dev/null || true)
+          if [ -z "$last" ]; then
+            echo "release=true" >> "$GITHUB_OUTPUT"
+            echo "Önceki release yok: ilk release yayınlanacak." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          app=$(git diff --name-only "$last" HEAD | grep -E '^(src/|Directory\.(Build|Packages)\.props$|global\.json$|MYG\.UartComManager\.slnx$)' || true)
+          if [ -n "$app" ]; then
+            echo "release=true" >> "$GITHUB_OUTPUT"
+            { echo "**$last** sonrası uygulama dosyaları değişti → release yayınlanacak:"; echo '```'; echo "$app"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            echo "**$last** sonrası yalnızca belge/CI değişti → release atlandı." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Publish (win-x64, self-contained)
+        if: steps.changes.outputs.release == 'true'
+        run: >
+          dotnet publish src/MYG.UartComManager/MYG.UartComManager.csproj
+          -c Release -r win-x64 --self-contained true
+          -p:Version=${{ env.VERSION }} -o publish
+
+      - name: Install vpk
+        if: steps.changes.outputs.release == 'true'
+        run: dotnet tool install -g vpk --version ${{ env.VPK_VERSION }}
+
+      - name: Download previous release (delta güncelleme için)
+        if: steps.changes.outputs.release == 'true'
+        continue-on-error: true # ilk sürümde önceki release yok
+        run: vpk download github --repoUrl https://github.com/${{ github.repository }} --token ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pack
+        if: steps.changes.outputs.release == 'true'
+        shell: pwsh
+        run: |
+          git log -1 --pretty=format:"%B" | Out-File -Encoding utf8 release-notes.md
+          vpk pack --packId MYG.UartComManager --packVersion $env:VERSION --packDir publish `
+            --mainExe MYG.UartComManager.exe --packTitle "UART Com Manager" --packAuthors "MYG TECH" `
+            --releaseNotes release-notes.md --icon src/MYG.UartComManager/Assets/app.ico
+
+      - name: Publish GitHub Release
+        if: steps.changes.outputs.release == 'true'
+        run: >
+          vpk upload github --repoUrl https://github.com/${{ github.repository }}
+          --publish --releaseName "UART Com Manager v${{ env.VERSION }}" --tag v${{ env.VERSION }}
+          --targetCommitish ${{ github.sha }}
+          --token ${{ secrets.GITHUB_TOKEN }}
