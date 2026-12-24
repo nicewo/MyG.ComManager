@@ -83,7 +83,8 @@ dotnet test --solution MyG.ComManager.slnx
 
 `main`'e her push'ta `src/` değiştiyse GitHub Actions `2.1.<çalıştırma no>` sürümünü derleyip Release olarak yayınlar; kurulu programlar bunu otomatik alır. Elle yayın: *Actions → build → Run workflow*. Geliştirme derlemesi (kurulum dışı) güncelleme denetlemez.
 
-## Lisanslar
-- [HidSharp](https://www.zer7.com/software/hidsharp) — Apache-2.0
-- [Velopack](https://github.com/velopack/velopack) — MIT
-- [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet) — MIT
+## Lisans
+
+© 2026 Muhammed Yusuf Gültekin (MYG TECH)
+
+Bu program **GPL-3.0-or-later** lisansıyla dağıtılır; tam metin için [LICENSE](LICENSE). Üçüncü taraf bileşenler ve lisansları: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

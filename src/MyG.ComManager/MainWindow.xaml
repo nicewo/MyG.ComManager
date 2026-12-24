@@ -141,7 +141,7 @@
                         <Run Text="{Binding VersionText, Mode=OneWay}" FontSize="12" FontWeight="Normal" Foreground="{StaticResource Muted}" />
                     </TextBlock>
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource Hint}" Text="MYG TECH  ·  Seri port, Modbus RTU ve USB HID" VerticalAlignment="Center" />
+                        <TextBlock Style="{StaticResource Hint}" Text="MYG TECH  ·  Seri port, Modbus RTU ve USB HID  ·  GPL-3.0-or-later" VerticalAlignment="Center" />
                         <Button Style="{StaticResource LinkButton}" Content="Güncellemeleri denetle" Command="{Binding CheckForUpdatesCommand}" Margin="8,0,0,0"
                                 WindowChrome.IsHitTestVisibleInChrome="True" />
                         <Button Style="{StaticResource LinkButton}" Content="Ayar / günlük klasörü" Command="{Binding OpenDataFolderCommand}"
