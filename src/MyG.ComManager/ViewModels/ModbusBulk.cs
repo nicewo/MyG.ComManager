@@ -8,7 +8,7 @@ namespace MyG.ComManager.ViewModels;
 
 public enum BulkRowStatus { None, Written, Verified, Mismatch, Error }
 
-public enum ModbusView { Live, Bulk, Scan }
+public enum ModbusView { Live, Bulk, Scan, Template }
 
 /// <summary>Toplu aktarım tablosunda bir adres; değer elle düzenlenebilir.</summary>
 public sealed partial class BulkRow : ObservableObject
@@ -120,10 +120,12 @@ public sealed partial class ModbusViewModel
 
     /// <summary>Modbus sayfasının alt sekmesi.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsLiveView), nameof(IsBulkView), nameof(IsScanView), nameof(IsNotScanView))]
+    [NotifyPropertyChangedFor(nameof(IsLiveView), nameof(IsBulkView), nameof(IsScanView), nameof(IsNotScanView), nameof(IsTemplateView), nameof(IsNotTemplateView))]
     public partial ModbusView View { get; set; }
 
     public bool IsNotScanView => View != ModbusView.Scan;
+    public bool IsTemplateView => View == ModbusView.Template;
+    public bool IsNotTemplateView => View != ModbusView.Template;
 
     public bool IsLiveView => View == ModbusView.Live;
     public bool IsBulkView => View == ModbusView.Bulk;
@@ -187,6 +189,7 @@ public sealed partial class ModbusViewModel
         _s.View = value.ToString();
         _s.BulkView = value == ModbusView.Bulk;
         if (value != ModbusView.Live) IsPolling = false;
+        if (value != ModbusView.Template) IsTemplatePolling = false;
     }
 
     partial void OnBulkSlaveTextChanged(string value)

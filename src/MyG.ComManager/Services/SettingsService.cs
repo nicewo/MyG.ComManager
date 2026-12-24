@@ -76,6 +76,9 @@ public sealed class ModbusSettings
     // Toplu aktarım
     public bool BulkView { get; set; }
     public string View { get; set; } = "Live";
+
+    /// <summary>Cihaz şablonu sekmesinde son seçilen şablonun adı (isteğe bağlı).</summary>
+    public string TemplateName { get; set; } = "";
     public bool Ascii { get; set; }
 
     // Bağlantı türü: "Serial" (varsayılan) ya da "Tcp"; eski ayar dosyalarında yok

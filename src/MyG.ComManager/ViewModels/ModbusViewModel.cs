@@ -100,6 +100,7 @@ public sealed partial class ModbusViewModel : ObservableObject
         WriteAddressText = settings.WriteAddress;
         WriteValuesText = settings.WriteValues;
         LoadBulkSettings();
+        LoadTemplates();
         if (UseTcp && View == ModbusView.Scan) View = ModbusView.Live; // algılama yalnız seri portta
     }
 
@@ -376,9 +377,11 @@ public sealed partial class ModbusViewModel : ObservableObject
 
     partial void OnIsConnectedChanged(bool value)
     {
+        UpdateTemplateCommands();
         if (!value)
         {
             IsPolling = false;
+            IsTemplatePolling = false;
             _bulkCts?.Cancel();
         }
     }
@@ -726,6 +729,7 @@ public sealed partial class ModbusViewModel : ObservableObject
     public void Stop()
     {
         IsPolling = false;
+        IsTemplatePolling = false;
         _bulkCts?.Cancel();
         Tcp.Disconnect();
         _save();

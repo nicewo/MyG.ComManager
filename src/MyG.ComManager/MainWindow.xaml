@@ -661,6 +661,10 @@
                                              IsEnabled="{Binding Scan.IsIdle}">
                                     <TextBlock Text="Toplu aktarım (oku · CSV · yaz)" FontSize="12" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
                                 </RadioButton>
+                                <RadioButton x:Name="ModbusTemplateTab" Style="{StaticResource Segment}" GroupName="ModbusView" Padding="12,3" Checked="OnModbusTemplate"
+                                             IsEnabled="{Binding IsBulkIdle}" ToolTip="Kayıtlı cihaz şablonuyla adres aramadan oku">
+                                    <TextBlock Text="Cihaz şablonu" FontSize="12" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+                                </RadioButton>
                                 <RadioButton x:Name="ModbusScanTab" Style="{StaticResource Segment}" GroupName="ModbusView" Padding="12,3" Checked="OnModbusScan"
                                              IsEnabled="{Binding CanOpenScan}" ToolTip="{Binding ScanTabToolTip}" ToolTipService.ShowOnDisabled="True">
                                     <StackPanel Orientation="Horizontal">
@@ -736,6 +740,79 @@
                                               ToolTip="Dönüştürücü gönderdiği çerçeveyi geri okuyorsa (2 telli, otomatik yönsüz bazı adaptörler) aç. Yalnız Seri port kipinde." />
                             </WrapPanel>
                             <TextBlock Style="{StaticResource Hint}" FontFamily="{StaticResource Mono}" FontSize="11" Margin="2,2,0,0" Text="{Binding AddressNote}" />
+                            <TextBlock Foreground="{StaticResource Yellow}" Margin="2,4,0,0" Text="{Binding ConnectionHint}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+                                        <Style.Triggers>
+                                            <Trigger Property="Text" Value="">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+
+                        <!-- Cihaz şablonu: üst çubuk -->
+                        <StackPanel Grid.Row="1" Visibility="{Binding IsTemplateView, Converter={StaticResource BoolToVis}}">
+                            <WrapPanel>
+                                <StackPanel Margin="0,0,10,4">
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Slave" Margin="0,0,0,4" />
+                                    <TextBox Text="{Binding SlaveText, UpdateSourceTrigger=PropertyChanged}" Width="56" FontFamily="{StaticResource Mono}"
+                                             ToolTip="Slave (cihaz) adresi 1–247. Modbus TCP'de birim no" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,10,4">
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Şablon" Margin="0,0,0,4" />
+                                    <ComboBox ItemsSource="{Binding Templates}" DisplayMemberPath="Name" SelectedItem="{Binding SelectedTemplate}" Width="220" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,10,4" VerticalAlignment="Bottom" Orientation="Horizontal">
+                                    <Button Style="{StaticResource PrimaryButton}" Command="{Binding ReadTemplateCommand}" Padding="16,7" ToolTip="Şablondaki tüm değerleri bir kez oku">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Style="{StaticResource Icon}" Text="&#xE896;" Foreground="#0B1220" Margin="0,0,7,0" />
+                                            <TextBlock Text="Oku" Foreground="#0B1220" />
+                                        </StackPanel>
+                                    </Button>
+                                    <ToggleButton Style="{StaticResource PillToggle}" IsChecked="{Binding IsTemplatePolling}" Margin="8,0,0,0" Padding="12,7"
+                                                  IsEnabled="{Binding IsConnected}" ToolTip="Sorgu aralığıyla sürekli oku">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Style="{StaticResource Icon}" Text="&#xE895;" Margin="0,0,6,0"
+                                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
+                                            <TextBlock Text="Sürekli oku" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
+                                        </StackPanel>
+                                    </ToggleButton>
+                                </StackPanel>
+                                <StackPanel Margin="10,0,10,4" VerticalAlignment="Bottom" Orientation="Horizontal">
+                                    <Button Content="Yeni" Command="{Binding NewTemplateCommand}" Padding="12,7" ToolTip="Boş şablon oluştur" />
+                                    <Button Content="Kopyala" Command="{Binding DuplicateTemplateCommand}" Padding="12,7" Margin="6,0,0,0" ToolTip="Seçili şablonun kopyasını oluştur" />
+                                    <Button Content="Sil" Command="{Binding DeleteTemplateCommand}" Padding="12,7" Margin="6,0,0,0" ToolTip="Seçili şablonu ve dosyasını sil" />
+                                    <Button Content="İçe aktar…" Click="OnTemplateImport" Padding="12,7" Margin="6,0,0,0" ToolTip="JSON dosyasından şablon al" />
+                                    <Button Content="Dışa aktar…" Click="OnTemplateExport" IsEnabled="{Binding HasTemplate}" Padding="12,7" Margin="6,0,0,0" ToolTip="Seçili şablonu JSON olarak kaydet" />
+                                </StackPanel>
+                            </WrapPanel>
+                            <WrapPanel Margin="0,4,0,0">
+                                <TextBlock Text="Sorgu aralığı" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,6,4" />
+                                <TextBox Text="{Binding PollText, UpdateSourceTrigger=PropertyChanged}" Width="58" Padding="6,3" FontFamily="{StaticResource Mono}" FontSize="12" Margin="0,0,4,4" />
+                                <TextBlock Text="ms" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,14,4" />
+                                <TextBlock Text="Zaman aşımı" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,6,4" />
+                                <TextBox Text="{Binding TimeoutText, UpdateSourceTrigger=PropertyChanged}" Width="58" Padding="6,3" FontFamily="{StaticResource Mono}" FontSize="12" Margin="0,0,4,4" />
+                                <TextBlock Text="ms" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,14,4" />
+                                <ToggleButton Style="{StaticResource PillToggle}" Content="Word swap (CD AB)" IsChecked="{Binding WordSwap}" Margin="0,0,6,4"
+                                              ToolTip="32 bit değerlerde düşük word önce" />
+                                <ToggleButton Style="{StaticResource PillToggle}" Content="ASCII kipi" IsChecked="{Binding Ascii}" Margin="0,0,6,4"
+                                              IsEnabled="{Binding IsSerialMode}" ToolTip="{Binding AsciiToolTip}" ToolTipService.ShowOnDisabled="True" />
+                            </WrapPanel>
+                            <WrapPanel Visibility="{Binding HasTemplate, Converter={StaticResource BoolToVis}}">
+                                <StackPanel Margin="0,0,10,4">
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Şablon adı" Margin="0,0,0,4" />
+                                    <TextBox Text="{Binding TemplateName}" Width="220" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,10,4">
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Not" Margin="0,0,0,4" />
+                                    <TextBox Text="{Binding TemplateNote}" Width="380" />
+                                </StackPanel>
+                            </WrapPanel>
+                            <TextBlock Style="{StaticResource Hint}" Margin="2,2,0,0" FontFamily="{StaticResource Mono}" FontSize="11"
+                                       Text="{Binding TemplateFolder, StringFormat=Şablon klasörü: {0}}" />
                             <TextBlock Foreground="{StaticResource Yellow}" Margin="2,4,0,0" Text="{Binding ConnectionHint}">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
@@ -865,6 +942,149 @@
                                 <ColumnDefinition Width="12" />
                                 <ColumnDefinition Width="2*" MinWidth="220" />
                             </Grid.ColumnDefinitions>
+
+                            <!-- Cihaz şablonu: satır tanımı + okunan değer -->
+                            <Border Grid.ColumnSpan="3" Background="{StaticResource Input}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="6"
+                                    Visibility="{Binding IsTemplateView, Converter={StaticResource BoolToVis}}">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+                                    <Border BorderBrush="{StaticResource CardBorder}" BorderThickness="0,0,0,1" Padding="10,7">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" MinWidth="110" />
+                                                <ColumnDefinition Width="82" />
+                                                <ColumnDefinition Width="96" />
+                                                <ColumnDefinition Width="92" />
+                                                <ColumnDefinition Width="60" />
+                                                <ColumnDefinition Width="56" />
+                                                <ColumnDefinition Width="150" />
+                                                <ColumnDefinition Width="92" />
+                                                <ColumnDefinition Width="64" />
+                                                <ColumnDefinition Width="30" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="AD" FontSize="11" Foreground="{StaticResource Muted}" />
+                                            <TextBlock Grid.Column="1" Text="TÜR" FontSize="11" Foreground="{StaticResource Muted}" />
+                                            <TextBlock Grid.Column="2" Text="ADRES" FontSize="11" Foreground="{StaticResource Muted}" />
+                                            <TextBlock Grid.Column="3" Text="BİÇİM" FontSize="11" Foreground="{StaticResource Muted}" />
+                                            <TextBlock Grid.Column="4" Text="ÇARPAN" FontSize="11" Foreground="{StaticResource Muted}" />
+                                            <TextBlock Grid.Column="5" Text="BİRİM" FontSize="11" Foreground="{StaticResource Muted}" />
+                                            <TextBlock Grid.Column="6" Text="DEĞER" FontSize="11" Foreground="{StaticResource Muted}" />
+                                            <TextBlock Grid.Column="7" Text="HAM" FontSize="11" Foreground="{StaticResource Muted}" />
+                                            <TextBlock Grid.Column="8" Text="SON OKUMA" FontSize="11" Foreground="{StaticResource Muted}" />
+                                            <Button Grid.Column="9" Style="{StaticResource LinkButton}" Content="+" FontSize="16" Padding="4,0" HorizontalAlignment="Center"
+                                                    Command="{Binding AddTemplateRowCommand}" ToolTip="Satır ekle" />
+                                        </Grid>
+                                    </Border>
+                                    <ListBox Grid.Row="1" ItemsSource="{Binding TemplateRows}" Background="Transparent" BorderThickness="0" Padding="4"
+                                             FontFamily="{StaticResource Mono}" FontSize="13" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                             VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" KeyboardNavigation.TabNavigation="Continue">
+                                        <ListBox.ItemContainerStyle>
+                                            <Style TargetType="ListBoxItem">
+                                                <Setter Property="Padding" Value="6,2" />
+                                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                                <Setter Property="Focusable" Value="False" />
+                                                <Setter Property="Template">
+                                                    <Setter.Value>
+                                                        <ControlTemplate TargetType="ListBoxItem">
+                                                            <Border x:Name="B" Background="Transparent" Padding="{TemplateBinding Padding}" CornerRadius="3">
+                                                                <ContentPresenter />
+                                                            </Border>
+                                                            <ControlTemplate.Triggers>
+                                                                <DataTrigger Binding="{Binding Failed}" Value="True">
+                                                                    <Setter TargetName="B" Property="Background" Value="#2E1A1C" />
+                                                                </DataTrigger>
+                                                                <Trigger Property="IsMouseOver" Value="True">
+                                                                    <Setter TargetName="B" Property="Background" Value="#1B2026" />
+                                                                </Trigger>
+                                                            </ControlTemplate.Triggers>
+                                                        </ControlTemplate>
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </Style>
+                                        </ListBox.ItemContainerStyle>
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type vm:TemplateRowVm}">
+                                                <Grid ToolTip="{Binding Detail}">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" MinWidth="110" />
+                                                        <ColumnDefinition Width="82" />
+                                                        <ColumnDefinition Width="96" />
+                                                        <ColumnDefinition Width="92" />
+                                                        <ColumnDefinition Width="60" />
+                                                        <ColumnDefinition Width="56" />
+                                                        <ColumnDefinition Width="150" />
+                                                        <ColumnDefinition Width="92" />
+                                                        <ColumnDefinition Width="64" />
+                                                        <ColumnDefinition Width="30" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBox Text="{Binding Name}" Margin="0,0,6,0" Padding="6,1" FontSize="13" />
+                                                    <ComboBox Grid.Column="1" Margin="0,0,6,0" FontSize="12" ItemsSource="{Binding DataContext.TemplateKinds, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                                              DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Kind}" />
+                                                    <TextBox Grid.Column="2" Text="{Binding Address}" Margin="0,0,6,0" Padding="6,1" FontSize="13"
+                                                             ToolTip="100, 0x1064, 1064h ya da Delta adı: D100, M10, X7, Y17…">
+                                                        <TextBox.Style>
+                                                            <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding HasAddressError}" Value="True">
+                                                                        <Setter Property="BorderBrush" Value="{StaticResource Red}" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBox.Style>
+                                                    </TextBox>
+                                                    <ComboBox Grid.Column="3" Margin="0,0,6,0" FontSize="12" ItemsSource="{Binding DataContext.TemplateFormats, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                                              DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Format}" />
+                                                    <TextBox Grid.Column="4" Text="{Binding MultiplierText}" Margin="0,0,6,0" Padding="6,1" FontSize="13" ToolTip="Ham değer × çarpan (ör. 0.1)">
+                                                        <TextBox.Style>
+                                                            <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding MultiplierInvalid}" Value="True">
+                                                                        <Setter Property="BorderBrush" Value="{StaticResource Red}" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBox.Style>
+                                                    </TextBox>
+                                                    <TextBox Grid.Column="5" Text="{Binding Unit}" Margin="0,0,6,0" Padding="6,1" FontSize="13" />
+                                                    <TextBlock Grid.Column="6" Text="{Binding Value}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding Failed}" Value="True">
+                                                                        <Setter Property="Foreground" Value="{StaticResource Red}" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                    <TextBlock Grid.Column="7" Text="{Binding Raw}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" FontSize="12" />
+                                                    <TextBlock Grid.Column="8" Text="{Binding TimeText}" Foreground="{StaticResource Dim}" VerticalAlignment="Center" FontSize="12" />
+                                                    <Button Grid.Column="9" Style="{StaticResource LinkButton}" Content="&#x2715;" Padding="4,0" HorizontalAlignment="Center"
+                                                            Command="{Binding DataContext.DeleteTemplateRowCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                                            CommandParameter="{Binding}" ToolTip="Satırı sil" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                    <TextBlock Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" TextAlignment="Center"
+                                               Foreground="{StaticResource Dim}" TextWrapping="Wrap" Margin="20"
+                                               Text="Şablon yok: 'Yeni' ile boş şablon oluştur ya da JSON içe aktar.">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding NoTemplates}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </Grid>
+                            </Border>
 
                             <!-- Toplu: düzenlenebilir değer tablosu -->
                             <Border Background="{StaticResource Input}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="6"
@@ -1071,7 +1291,7 @@
                             </Border>
 
                             <!-- Trafik -->
-                            <Grid Grid.Column="2">
+                            <Grid Grid.Column="2" Visibility="{Binding IsNotTemplateView, Converter={StaticResource BoolToVis}}">
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="*" />

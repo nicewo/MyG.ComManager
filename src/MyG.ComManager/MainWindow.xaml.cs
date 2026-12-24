@@ -230,6 +230,29 @@ public partial class MainWindow : Window
 
     private void OnModbusScan(object sender, RoutedEventArgs e) => _vm.Modbus.View = ModbusView.Scan;
 
+    private void OnModbusTemplate(object sender, RoutedEventArgs e) => _vm.Modbus.View = ModbusView.Template;
+
+    private void OnTemplateImport(object sender, RoutedEventArgs e)
+    {
+        var dlg = new OpenFileDialog
+        {
+            Title = "Cihaz şablonunu içe aktar",
+            Filter = "Şablon (*.json)|*.json|Tüm dosyalar (*.*)|*.*",
+        };
+        if (dlg.ShowDialog(this) == true) _vm.Modbus.ImportTemplate(dlg.FileName);
+    }
+
+    private void OnTemplateExport(object sender, RoutedEventArgs e)
+    {
+        var dlg = new SaveFileDialog
+        {
+            Title = "Cihaz şablonunu dışa aktar",
+            Filter = "Şablon (*.json)|*.json",
+            FileName = _vm.Modbus.SuggestedTemplateFileName(),
+        };
+        if (dlg.ShowDialog(this) == true) _vm.Modbus.ExportTemplate(dlg.FileName);
+    }
+
     private void SyncRadios()
     {
         ModeSerial.IsChecked = _vm.Mode == ConnectionMode.Serial;
@@ -241,6 +264,7 @@ public partial class MainWindow : Window
         ModbusLive.IsChecked = _vm.Modbus.View == ModbusView.Live;
         ModbusBulkTab.IsChecked = _vm.Modbus.View == ModbusView.Bulk;
         ModbusScanTab.IsChecked = _vm.Modbus.View == ModbusView.Scan;
+        ModbusTemplateTab.IsChecked = _vm.Modbus.View == ModbusView.Template;
         BulkMulti.IsChecked = !_vm.Modbus.BulkSingleWrites;
         BulkSingle.IsChecked = _vm.Modbus.BulkSingleWrites;
     }
