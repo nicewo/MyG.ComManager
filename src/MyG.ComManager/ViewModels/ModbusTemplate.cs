@@ -17,16 +17,27 @@ public sealed class TemplateEntry(DeviceTemplate template) : ObservableObject
     public override string ToString() => Name;
 }
 
+/// <summary>Trend panelindeki seri satırı: renk, ad, son değer ve CSV'ye dahil işareti.</summary>
+public sealed partial class TrendLegendItem(TemplateRowVm row) : ObservableObject
+{
+    public TemplateRowVm Row { get; } = row;
+    public TrendSeries Series { get; } = row.Series!;
+    public System.Windows.Media.Brush Brush { get; } = MyG.ComManager.Controls.TrendPalette.BrushFor(row.Series!.Slot);
+    [ObservableProperty] public partial bool InCsv { get; set; } = true;
+}
+
 /// <summary>Şablon tablosunda bir satır: düzenlenebilir tanım + son okuma sonucu.</summary>
 public sealed partial class TemplateRowVm : ObservableObject
 {
     private readonly Action _changed;
+    private readonly ModbusViewModel _owner;
     private string _multiplierText;
 
-    public TemplateRowVm(TemplateRow model, Action changed)
+    public TemplateRowVm(TemplateRow model, Action changed, ModbusViewModel owner)
     {
         Model = model;
         _changed = changed;
+        _owner = owner;
         _multiplierText = model.Multiplier.ToString("G", CultureInfo.InvariantCulture);
         AddressError = DeviceTemplateLogic.Validate(model);
     }
@@ -40,10 +51,27 @@ public sealed partial class TemplateRowVm : ObservableObject
         {
             if (Model.Name == value) return;
             Model.Name = value ?? "";
+            if (Series is { } s) s.Name = Model.Name;
             OnPropertyChanged();
             _changed();
         }
     }
+
+    /// <summary>Trend serisi; yalnız grafikte izlenen satırda dolu.</summary>
+    public TrendSeries? Series { get; set; }
+
+    /// <summary>"Grafik" kutusu. 6 seri doluysa istek reddedilir ve kutu geri döner.</summary>
+    public bool Chart
+    {
+        get => Series is not null;
+        set
+        {
+            if (value != Chart) _owner.SetRowChart(this, value);
+            OnPropertyChanged();
+        }
+    }
+
+    public void RaiseChartChanged() => OnPropertyChanged(nameof(Chart));
 
     public TemplateKind Kind
     {
@@ -111,6 +139,7 @@ public sealed partial class TemplateRowVm : ObservableObject
             value = (value ?? "").Trim();
             if (Model.Unit == value) return;
             Model.Unit = value;
+            if (Series is { } s) s.Unit = value;
             OnPropertyChanged();
             _changed();
         }
@@ -133,6 +162,7 @@ public sealed partial class TemplateRowVm : ObservableObject
     {
         AddressError = DeviceTemplateLogic.Validate(Model);
         ClearResult();
+        Series?.Clear(); // adres/tür/biçim/çarpan değişti: eski örnekler artık aynı değer değil
         _changed();
     }
 
@@ -221,11 +251,17 @@ public sealed partial class ModbusViewModel
         try
         {
             TemplateRows.Clear();
+            ResetTrend();
             TemplateName = value?.Name ?? "";
             TemplateNote = value?.Template.Note ?? "";
             if (value is not null)
             {
-                foreach (var r in value.Template.Rows) TemplateRows.Add(new TemplateRowVm(r, SaveTemplate));
+                foreach (var r in value.Template.Rows)
+                {
+                    var vm = new TemplateRowVm(r, SaveTemplate, this);
+                    TemplateRows.Add(vm);
+                    if (r.Chart) AttachTrend(vm);
+                }
                 _s.TemplateName = value.Name;
             }
         }
@@ -330,7 +366,7 @@ public sealed partial class ModbusViewModel
         if (SelectedTemplate is not { } sel) return;
         var row = new TemplateRow();
         sel.Template.Rows.Add(row);
-        TemplateRows.Add(new TemplateRowVm(row, SaveTemplate));
+        TemplateRows.Add(new TemplateRowVm(row, SaveTemplate, this));
         SaveTemplate();
     }
 
@@ -338,6 +374,7 @@ public sealed partial class ModbusViewModel
     private void DeleteTemplateRow(TemplateRowVm? row)
     {
         if (row is null || SelectedTemplate is not { } sel) return;
+        DetachTrend(row);
         sel.Template.Rows.Remove(row.Model);
         TemplateRows.Remove(row);
         SaveTemplate();
@@ -431,9 +468,11 @@ public sealed partial class ModbusViewModel
         var plan = DeviceTemplateLogic.Plan(rows.Select(r => r.Model).ToList());
         var failed = 0;
         var succeeded = 0;
+        var stamp = DateTime.Now; // bir turdaki tüm trend örnekleri aynı zaman damgasını alır
         foreach (var (index, error) in plan.Errors)
         {
             rows[index].SetFailed(error);
+            rows[index].Series?.AddGap(stamp);
             failed++;
         }
 
@@ -454,14 +493,24 @@ public sealed partial class ModbusViewModel
                 foreach (var item in block.Items)
                 {
                     var slice = words.Skip(item.Offset).Take(item.Words).ToArray();
-                    rows[item.RowIndex].SetValue(DeviceTemplateLogic.Evaluate(rows[item.RowIndex].Model, slice, swap), now);
+                    var rowVm = rows[item.RowIndex];
+                    rowVm.SetValue(DeviceTemplateLogic.Evaluate(rowVm.Model, slice, swap), now);
+                    if (rowVm.Series is { } series)
+                    {
+                        if (DeviceTemplateLogic.TryGetNumber(rowVm.Model, slice, swap, out var number)) series.Add(stamp, number);
+                        else series.AddGap(stamp);
+                    }
                     succeeded++;
                 }
             }
             else
             {
                 var reason = $"{DeviceTemplateLogic.Label(block.Kind)} {block.Address}–{block.Address + block.Count - 1}: {LastResult}";
-                foreach (var item in block.Items) rows[item.RowIndex].SetFailed(reason);
+                foreach (var item in block.Items)
+                {
+                    rows[item.RowIndex].SetFailed(reason);
+                    rows[item.RowIndex].Series?.AddGap(stamp);
+                }
                 failed += block.Items.Count;
             }
         }

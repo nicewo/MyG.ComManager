@@ -19,6 +19,9 @@ public sealed class TemplateRow
     public double Multiplier { get; set; } = 1;
     public string Unit { get; set; } = "";
 
+    /// <summary>Canlı trend grafiğinde izlensin mi (isteğe bağlı alan; eski dosyalarda yok = false).</summary>
+    public bool Chart { get; set; }
+
     public TemplateRow Clone() => (TemplateRow)MemberwiseClone();
 }
 
@@ -173,6 +176,34 @@ public static class DeviceTemplateLogic
             return new TemplateValue(plain + unit, raw); // NaN/∞ gibi sayıya çevrilemeyenler
         var scaled = number * row.Multiplier;
         return new TemplateValue(scaled.ToString("G10", CultureInfo.InvariantCulture) + unit, raw);
+    }
+
+    /// <summary>
+    /// Trend için sayısal değer: bit 0/1; sayısal biçimlerde ham × çarpan; HEX/Binary'de işaretsiz tam sayı.
+    /// Sayıya çevrilemeyen (NaN, eksik veri) için false.
+    /// </summary>
+    public static bool TryGetNumber(TemplateRow row, IReadOnlyList<ushort> words, bool wordSwap, out double value)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        ArgumentNullException.ThrowIfNull(words);
+        value = double.NaN;
+        var need = WordCount(row);
+        if (words.Count < need) return false;
+        if (IsBit(row.Kind))
+        {
+            value = words[0] != 0 ? 1 : 0;
+            return true;
+        }
+        if (row.Format is ValueFormat.Hex or ValueFormat.Binary)
+        {
+            if (need == 1) value = words[0];
+            else value = wordSwap ? ((uint)words[1] << 16 | words[0]) : ((uint)words[0] << 16 | words[1]);
+            return true;
+        }
+        var plain = RegisterFormat.Format([.. words.Take(need)], row.Format, wordSwap)[0];
+        if (!double.TryParse(plain, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) || !double.IsFinite(n)) return false;
+        value = n * row.Multiplier;
+        return double.IsFinite(value);
     }
 
     /// <summary>Çarpan girişi: nokta ya da virgül ondalık. Boş = 1.</summary>

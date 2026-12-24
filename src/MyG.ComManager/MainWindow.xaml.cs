@@ -253,6 +253,17 @@ public partial class MainWindow : Window
         if (dlg.ShowDialog(this) == true) _vm.Modbus.ExportTemplate(dlg.FileName);
     }
 
+    private void OnTrendExport(object sender, RoutedEventArgs e)
+    {
+        var dlg = new SaveFileDialog
+        {
+            Title = "Trendi CSV olarak kaydet",
+            Filter = "CSV (*.csv)|*.csv",
+            FileName = _vm.Modbus.SuggestedTrendCsvName(),
+        };
+        if (dlg.ShowDialog(this) == true) _vm.Modbus.ExportTrendCsv(dlg.FileName);
+    }
+
     private void SyncRadios()
     {
         ModeSerial.IsChecked = _vm.Mode == ConnectionMode.Serial;

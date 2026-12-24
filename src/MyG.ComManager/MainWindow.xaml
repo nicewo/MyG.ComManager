@@ -4,6 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:MyG.ComManager.ViewModels"
+        xmlns:ctl="clr-namespace:MyG.ComManager.Controls"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
         Title="MyG Com Manager" Icon="Assets/app.ico"
@@ -949,7 +950,8 @@
                                 <Grid>
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="*" />
+                                        <RowDefinition Height="*" MinHeight="120" />
+                                        <RowDefinition Height="Auto" />
                                     </Grid.RowDefinitions>
                                     <Border BorderBrush="{StaticResource CardBorder}" BorderThickness="0,0,0,1" Padding="10,7">
                                         <Grid>
@@ -963,6 +965,7 @@
                                                 <ColumnDefinition Width="150" />
                                                 <ColumnDefinition Width="92" />
                                                 <ColumnDefinition Width="64" />
+                                                <ColumnDefinition Width="54" />
                                                 <ColumnDefinition Width="30" />
                                             </Grid.ColumnDefinitions>
                                             <TextBlock Text="AD" FontSize="11" Foreground="{StaticResource Muted}" />
@@ -974,7 +977,8 @@
                                             <TextBlock Grid.Column="6" Text="DEĞER" FontSize="11" Foreground="{StaticResource Muted}" />
                                             <TextBlock Grid.Column="7" Text="HAM" FontSize="11" Foreground="{StaticResource Muted}" />
                                             <TextBlock Grid.Column="8" Text="SON OKUMA" FontSize="11" Foreground="{StaticResource Muted}" />
-                                            <Button Grid.Column="9" Style="{StaticResource LinkButton}" Content="+" FontSize="16" Padding="4,0" HorizontalAlignment="Center"
+                                            <TextBlock Grid.Column="9" Text="GRAFİK" FontSize="11" Foreground="{StaticResource Muted}" />
+                                            <Button Grid.Column="10" Style="{StaticResource LinkButton}" Content="+" FontSize="16" Padding="4,0" HorizontalAlignment="Center"
                                                     Command="{Binding AddTemplateRowCommand}" ToolTip="Satır ekle" />
                                         </Grid>
                                     </Border>
@@ -1018,6 +1022,7 @@
                                                         <ColumnDefinition Width="150" />
                                                         <ColumnDefinition Width="92" />
                                                         <ColumnDefinition Width="64" />
+                                                        <ColumnDefinition Width="54" />
                                                         <ColumnDefinition Width="30" />
                                                     </Grid.ColumnDefinitions>
                                                     <TextBox Text="{Binding Name}" Margin="0,0,6,0" Padding="6,1" FontSize="13" />
@@ -1062,7 +1067,9 @@
                                                     </TextBlock>
                                                     <TextBlock Grid.Column="7" Text="{Binding Raw}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" FontSize="12" />
                                                     <TextBlock Grid.Column="8" Text="{Binding TimeText}" Foreground="{StaticResource Dim}" VerticalAlignment="Center" FontSize="12" />
-                                                    <Button Grid.Column="9" Style="{StaticResource LinkButton}" Content="&#x2715;" Padding="4,0" HorizontalAlignment="Center"
+                                                    <CheckBox Grid.Column="9" IsChecked="{Binding Chart}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                              ToolTip="Bu değeri canlı trend grafiğinde izle (en çok 6 seri)" />
+                                                    <Button Grid.Column="10" Style="{StaticResource LinkButton}" Content="&#x2715;" Padding="4,0" HorizontalAlignment="Center"
                                                             Command="{Binding DataContext.DeleteTemplateRowCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
                                                             CommandParameter="{Binding}" ToolTip="Satırı sil" />
                                                 </Grid>
@@ -1083,6 +1090,39 @@
                                             </Style>
                                         </TextBlock.Style>
                                     </TextBlock>
+
+                                    <!-- Canlı trend: "Grafik" kutusu işaretli satırlar -->
+                                    <Border Grid.Row="2" BorderBrush="{StaticResource CardBorder}" BorderThickness="0,1,0,0" Padding="10,8"
+                                            Visibility="{Binding HasTrend, Converter={StaticResource BoolToVis}}">
+                                        <StackPanel>
+                                            <WrapPanel>
+                                                <ComboBox Width="92" Margin="0,0,8,6" ItemsSource="{Binding TrendWindows}" DisplayMemberPath="Label"
+                                                          SelectedValuePath="Value" SelectedValue="{Binding TrendWindowSeconds}" ToolTip="Zaman penceresi" />
+                                                <ToggleButton Style="{StaticResource PillToggle}" Content="Duraklat" IsChecked="{Binding TrendPaused}" Margin="0,0,8,6" Padding="12,5"
+                                                              ToolTip="Grafiği dondur (kayıt arka planda sürer)" />
+                                                <Button Content="Temizle" Command="{Binding ClearTrendCommand}" Padding="12,5" Margin="0,0,8,6" ToolTip="Bellekteki trend örneklerini sil" />
+                                                <Button Content="CSV'ye kaydet…" Click="OnTrendExport" Padding="12,5" Margin="0,0,8,6" ToolTip="İşaretli serileri CSV olarak kaydet (noktalı virgül, UTF-8)" />
+                                            </WrapPanel>
+                                            <ItemsControl ItemsSource="{Binding TrendLegend}" Margin="0,0,0,4">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <WrapPanel />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate DataType="{x:Type vm:TrendLegendItem}">
+                                                        <StackPanel Orientation="Horizontal" Margin="0,0,18,4">
+                                                            <CheckBox IsChecked="{Binding InCsv}" VerticalAlignment="Center" ToolTip="CSV'ye dahil et" />
+                                                            <Border Width="10" Height="10" CornerRadius="2" Margin="6,0,6,0" Background="{Binding Brush}" VerticalAlignment="Center" />
+                                                            <TextBlock Text="{Binding Row.Name}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                            <TextBlock Text="{Binding Row.Value}" FontFamily="{StaticResource Mono}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <ctl:TrendView Height="240" Series="{Binding ChartSeries}" WindowSeconds="{Binding TrendWindowSeconds}" Paused="{Binding TrendPaused}" />
+                                        </StackPanel>
+                                    </Border>
                                 </Grid>
                             </Border>
 
