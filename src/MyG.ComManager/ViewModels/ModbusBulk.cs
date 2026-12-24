@@ -154,7 +154,7 @@ public sealed partial class ModbusViewModel
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(BulkReadCommand), nameof(BulkWriteCommand), nameof(BulkStopCommand))]
-    [NotifyPropertyChangedFor(nameof(IsBulkIdle))]
+    [NotifyPropertyChangedFor(nameof(IsBulkIdle), nameof(CanOpenScan))]
     public partial bool IsBulkRunning { get; set; }
 
     public bool IsBulkIdle => !IsBulkRunning;

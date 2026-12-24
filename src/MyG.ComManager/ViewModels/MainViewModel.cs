@@ -156,7 +156,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     partial void OnIsModbusPageChanged(bool value) => _s.Page = value ? "Modbus" : "Terminal";
 
-    partial void OnStateChanged(LinkState value) => Modbus?.IsConnected = value == LinkState.Connected && _serial is not null;
+    partial void OnStateChanged(LinkState value) => Modbus?.SetSerialConnected(value == LinkState.Connected && _serial is not null);
 
     [ObservableProperty] public partial string VersionText { get; set; } = "";
 

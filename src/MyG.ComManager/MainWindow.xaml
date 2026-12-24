@@ -633,8 +633,25 @@
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
-                        <!-- Alt sekme: İzleme / Toplu aktarım / Otomatik algıla -->
-                        <Border Style="{StaticResource SegmentHost}" HorizontalAlignment="Left" Padding="2" Margin="0,0,0,10">
+                        <!-- Alt sekme + bağlantı türü (Seri port / TCP) -->
+                        <DockPanel Margin="0,0,0,10">
+                        <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center" Visibility="{Binding IsNotScanView, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="Bağlantı" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <ComboBox ItemsSource="{Binding ConnectionKinds}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                      SelectedValue="{Binding UseTcp}" Width="100" Margin="0,0,10,0" IsEnabled="{Binding IsBulkIdle}"
+                                      ToolTip="Seri port: soldaki COM bağlantısı · TCP: ağdaki Modbus TCP cihazı" />
+                            <WrapPanel Visibility="{Binding UseTcp, Converter={StaticResource BoolToVis}}" VerticalAlignment="Center">
+                                <TextBlock Text="IP" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                <TextBox Text="{Binding TcpHostText, UpdateSourceTrigger=PropertyChanged}" Width="130" Padding="6,3" FontFamily="{StaticResource Mono}" FontSize="12"
+                                         IsEnabled="{Binding CanEditTcp}" Margin="0,0,8,0" ToolTip="Cihazın IP adresi ya da ana bilgisayar adı" />
+                                <TextBlock Text="Port" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                <TextBox Text="{Binding TcpPortText, UpdateSourceTrigger=PropertyChanged}" Width="52" Padding="6,3" FontFamily="{StaticResource Mono}" FontSize="12"
+                                         IsEnabled="{Binding CanEditTcp}" Margin="0,0,8,0" ToolTip="Modbus TCP portu (varsayılan 502)" />
+                                <Button Content="{Binding TcpButtonText}" Command="{Binding ToggleTcpCommand}" Padding="14,4" IsEnabled="{Binding IsBulkIdle}"
+                                        ToolTip="Birim no olarak aşağıdaki Slave kutusu kullanılır" />
+                            </WrapPanel>
+                        </WrapPanel>
+                        <Border Style="{StaticResource SegmentHost}" HorizontalAlignment="Left" Padding="2">
                             <StackPanel Orientation="Horizontal">
                                 <RadioButton x:Name="ModbusLive" Style="{StaticResource Segment}" GroupName="ModbusView" Padding="12,3" Checked="OnModbusLive"
                                              IsEnabled="{Binding IsBulkIdle}" ToolTip="Tek tek okuma / sürekli okuma / tekil yazma">
@@ -645,7 +662,7 @@
                                     <TextBlock Text="Toplu aktarım (oku · CSV · yaz)" FontSize="12" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
                                 </RadioButton>
                                 <RadioButton x:Name="ModbusScanTab" Style="{StaticResource Segment}" GroupName="ModbusView" Padding="12,3" Checked="OnModbusScan"
-                                             IsEnabled="{Binding IsBulkIdle}">
+                                             IsEnabled="{Binding CanOpenScan}" ToolTip="{Binding ScanTabToolTip}" ToolTipService.ShowOnDisabled="True">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" FontSize="11" Margin="0,0,6,0"
                                                    Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
@@ -654,6 +671,7 @@
                                 </RadioButton>
                             </StackPanel>
                         </Border>
+                        </DockPanel>
 
                         <!-- İstek -->
                         <StackPanel Grid.Row="1" Visibility="{Binding IsLiveView, Converter={StaticResource BoolToVis}}">
@@ -661,7 +679,7 @@
                                 <StackPanel Margin="0,0,10,4">
                                     <TextBlock Style="{StaticResource FieldLabel}" Text="Slave" Margin="0,0,0,4" />
                                     <TextBox Text="{Binding SlaveText, UpdateSourceTrigger=PropertyChanged}" Width="56" FontFamily="{StaticResource Mono}"
-                                             ToolTip="Slave (cihaz) adresi 1–247; yazmada 0 = yayın" />
+                                             ToolTip="Slave (cihaz) adresi 1–247; yazmada 0 = yayın. Modbus TCP'de birim no (unit id)" />
                                 </StackPanel>
                                 <StackPanel Margin="0,0,10,4">
                                     <TextBlock Style="{StaticResource FieldLabel}" Text="Fonksiyon" Margin="0,0,0,4" />
@@ -712,9 +730,10 @@
                                 <ToggleButton Style="{StaticResource PillToggle}" Content="Delta adları" IsChecked="{Binding ShowDelta}" Margin="0,0,6,4"
                                               ToolTip="Tabloda Delta DVP karşılığını göster (D100, M10, X7…)" />
                                 <ToggleButton Style="{StaticResource PillToggle}" Content="ASCII kipi" IsChecked="{Binding Ascii}" Margin="0,0,6,4"
-                                              ToolTip="Modbus ASCII (':' + HEX + LRC + CR LF). Kapalıyken RTU. Delta DVP fabrika ayarı ASCII 9600 7E1." />
+                                              IsEnabled="{Binding IsSerialMode}" ToolTip="{Binding AsciiToolTip}" ToolTipService.ShowOnDisabled="True" />
                                 <ToggleButton Style="{StaticResource PillToggle}" Content="Yankıyı atla" IsChecked="{Binding SkipEcho}" Margin="0,0,6,4"
-                                              ToolTip="Dönüştürücü gönderdiği çerçeveyi geri okuyorsa (2 telli, otomatik yönsüz bazı adaptörler) aç" />
+                                              IsEnabled="{Binding IsSerialMode}" ToolTipService.ShowOnDisabled="True"
+                                              ToolTip="Dönüştürücü gönderdiği çerçeveyi geri okuyorsa (2 telli, otomatik yönsüz bazı adaptörler) aç. Yalnız Seri port kipinde." />
                             </WrapPanel>
                             <TextBlock Style="{StaticResource Hint}" FontFamily="{StaticResource Mono}" FontSize="11" Margin="2,2,0,0" Text="{Binding AddressNote}" />
                             <TextBlock Foreground="{StaticResource Yellow}" Margin="2,4,0,0" Text="{Binding ConnectionHint}">

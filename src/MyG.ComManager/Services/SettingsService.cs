@@ -78,6 +78,11 @@ public sealed class ModbusSettings
     public string View { get; set; } = "Live";
     public bool Ascii { get; set; }
 
+    // Bağlantı türü: "Serial" (varsayılan) ya da "Tcp"; eski ayar dosyalarında yok
+    public string Connection { get; set; } = "Serial";
+    public string TcpHost { get; set; } = "";
+    public int TcpPort { get; set; } = 502;
+
     // Otomatik algılama
     public bool ScanRtu { get; set; } = true;
     public bool ScanAscii { get; set; } = true;

@@ -68,6 +68,11 @@ public sealed partial class ModbusViewModel : ObservableObject
 
     public ModbusMaster Master { get; } = new();
 
+    /// <summary>Modbus TCP istemcisi (TCP bağlantı kipinde kullanılır).</summary>
+    public ModbusTcpClient Tcp { get; } = new();
+
+    private bool _serialConnected;
+
     /// <summary>Otomatik algılama (ana görünüm modeli oluşturur; portu o yönetir).</summary>
     public ScanViewModel? Scan { get; set; }
 
@@ -88,10 +93,14 @@ public sealed partial class ModbusViewModel : ObservableObject
         SkipEcho = settings.SkipEcho;
         Ascii = settings.Ascii;
         ShowTraffic = settings.ShowTraffic;
+        TcpHostText = settings.TcpHost;
+        TcpPortText = settings.TcpPort.ToString(CultureInfo.InvariantCulture);
+        UseTcp = settings.Connection == "Tcp";
         WriteFunction = WriteFunctions.Any(o => o.Value == settings.WriteFunction) ? settings.WriteFunction : ModbusFunction.WriteSingleRegister;
         WriteAddressText = settings.WriteAddress;
         WriteValuesText = settings.WriteValues;
         LoadBulkSettings();
+        if (UseTcp && View == ModbusView.Scan) View = ModbusView.Live; // algılama yalnız seri portta
     }
 
     // ================= Seçenekler =================
@@ -120,14 +129,48 @@ public sealed partial class ModbusViewModel : ObservableObject
     public ObservableCollection<ModbusRow> Rows { get; } = [];
     public ObservableCollection<TerminalLine> Traffic { get; } = [];
 
+    public IReadOnlyList<Option<bool>> ConnectionKinds { get; } = [new(false, "Seri port"), new(true, "TCP")];
+
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ReadOnceCommand), nameof(WriteCommand), nameof(BulkReadCommand), nameof(BulkWriteCommand))]
     [NotifyPropertyChangedFor(nameof(ConnectionHint))]
     public partial bool IsConnected { get; set; }
 
+    /// <summary>true: Modbus TCP, false: ana penceredeki seri port.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSerialMode), nameof(ConnectionHint), nameof(AsciiToolTip), nameof(ScanTabToolTip), nameof(CanOpenScan))]
+    public partial bool UseTcp { get; set; }
+
+    public bool IsSerialMode => !UseTcp;
+    public bool CanOpenScan => !UseTcp && IsBulkIdle;
+
+    public string AsciiToolTip => UseTcp
+        ? "Modbus TCP'de ASCII kipi yok (çerçeveleme MBAP ile yapılır); yalnız Seri port kipinde kullanılır."
+        : "Modbus ASCII (':' + HEX + LRC + CR LF). Kapalıyken RTU. Delta DVP fabrika ayarı ASCII 9600 7E1.";
+
+    public string ScanTabToolTip => UseTcp
+        ? "Otomatik algılama (RTU/ASCII/MKS baud ve parite taraması) yalnız Seri port kipinde çalışır; MKS protokolü TCP'de yoktur."
+        : "Seri port için baud / format / slave taraması";
+
+    [ObservableProperty] public partial string TcpHostText { get; set; } = "";
+    [ObservableProperty] public partial string TcpPortText { get; set; } = "502";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TcpButtonText), nameof(CanEditTcp))]
+    public partial bool IsTcpConnected { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanEditTcp))]
+    public partial bool IsTcpConnecting { get; set; }
+
+    public string TcpButtonText => IsTcpConnected ? "Kes" : "Bağlan";
+    public bool CanEditTcp => !IsTcpConnected && !IsTcpConnecting;
+
     [ObservableProperty] public partial bool IsBusy { get; set; }
 
-    public string ConnectionHint => IsConnected ? "" : "Modbus için sol taraftan RS485 dönüştürücünün COM portuna bağlan (Seri port kipi).";
+    public string ConnectionHint => IsConnected ? ""
+        : UseTcp ? "Modbus TCP için cihazın IP adresini ve portunu (genelde 502) yazıp Bağlan'a bas. Birim no olarak Slave kutusu kullanılır."
+        : "Modbus için sol taraftan RS485 dönüştürücünün COM portuna bağlan (Seri port kipi).";
 
     [ObservableProperty] public partial string SlaveText { get; set; } = "1";
 
@@ -246,6 +289,90 @@ public sealed partial class ModbusViewModel : ObservableObject
     partial void OnWriteFunctionChanged(ModbusFunction value) => _s.WriteFunction = value;
     partial void OnWriteAddressTextChanged(string value) => _s.WriteAddress = value;
     partial void OnWriteValuesTextChanged(string value) => _s.WriteValues = value;
+
+    partial void OnUseTcpChanged(bool value)
+    {
+        _s.Connection = value ? "Tcp" : "Serial";
+        if (value)
+        {
+            if (View == ModbusView.Scan) View = ModbusView.Live;
+        }
+        else
+        {
+            DisconnectTcp();
+        }
+        ToggleTcpCommand.NotifyCanExecuteChanged();
+        UpdateConnected();
+    }
+
+    partial void OnTcpHostTextChanged(string value) => _s.TcpHost = value.Trim();
+
+    partial void OnTcpPortTextChanged(string value)
+    {
+        if (int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var p) && p is >= 1 and <= 65535) _s.TcpPort = p;
+    }
+
+    partial void OnIsTcpConnectedChanged(bool value) => UpdateConnected();
+
+    /// <summary>Ana pencere seri port durumunu bildirir.</summary>
+    public void SetSerialConnected(bool connected)
+    {
+        _serialConnected = connected;
+        UpdateConnected();
+    }
+
+    private void UpdateConnected() => IsConnected = UseTcp ? IsTcpConnected : _serialConnected;
+
+    [RelayCommand(CanExecute = nameof(CanToggleTcp))]
+    private async Task ToggleTcpAsync()
+    {
+        if (IsTcpConnected)
+        {
+            DisconnectTcp();
+            LastOk = true;
+            LastResult = "TCP bağlantısı kesildi";
+            return;
+        }
+        var host = TcpHostText.Trim();
+        if (host.Length == 0)
+        {
+            Fail("IP adresi ya da ana bilgisayar adı gir.");
+            return;
+        }
+        if (!int.TryParse(TcpPortText, NumberStyles.None, CultureInfo.InvariantCulture, out var port) || port is < 1 or > 65535)
+        {
+            Fail($"Geçersiz port: '{TcpPortText}' (1–65535, Modbus TCP için genelde 502)");
+            return;
+        }
+        IsTcpConnecting = true;
+        try
+        {
+            await Tcp.ConnectAsync(host, port);
+            IsTcpConnected = true;
+            LastOk = true;
+            LastResult = $"TCP bağlandı: {host}:{port}";
+            AddTrafficMessage(LineKind.Success, LastResult);
+            _save();
+        }
+        catch (IOException ex)
+        {
+            Fail(ex.Message);
+        }
+        finally
+        {
+            IsTcpConnecting = false;
+        }
+    }
+
+    private bool CanToggleTcp() => UseTcp && !IsTcpConnecting;
+
+    private void DisconnectTcp()
+    {
+        Tcp.Disconnect();
+        IsTcpConnected = false;
+    }
+
+    partial void OnIsTcpConnectingChanged(bool value) => ToggleTcpCommand.NotifyCanExecuteChanged();
 
     partial void OnIsConnectedChanged(bool value)
     {
@@ -434,7 +561,9 @@ public sealed partial class ModbusViewModel : ObservableObject
 
     private async Task<ModbusTransaction?> TransactAsync(byte[] request, CancellationToken ct)
     {
-        if (_session() is not { } session)
+        var tcp = UseTcp;
+        var session = tcp ? null : _session();
+        if (!tcp && session is null)
         {
             Fail("Bağlı değil.");
             return null;
@@ -444,8 +573,17 @@ public sealed partial class ModbusViewModel : ObservableObject
         IsBusy = true;
         try
         {
-            AddTraffic(LineKind.Tx, request);
-            var t = await Master.TransactAsync(session.WriteAsync, session.Options.BaudRate, request, timeout, ct);
+            ModbusTransaction t;
+            if (tcp)
+            {
+                t = await Tcp.TransactAsync(request, timeout, ct);
+                AddTraffic(LineKind.Tx, t.Request);
+            }
+            else
+            {
+                AddTraffic(LineKind.Tx, request);
+                t = await Master.TransactAsync(session!.WriteAsync, session!.Options.BaudRate, request, timeout, ct);
+            }
             Report(t);
             return t;
         }
@@ -484,7 +622,10 @@ public sealed partial class ModbusViewModel : ObservableObject
             case ModbusOutcome.Timeout:
                 TimeoutCount++;
                 LastOk = false;
-                LastResult = t.Received.Length == 0
+                LastResult = UseTcp
+                    ? $"Zaman aşımı ({_s.TimeoutMs} ms): " + (t.Received.Length == 0 ? "cevap yok" : $"eksik cevap ({t.Received.Length} bayt)") +
+                        " — IP/port, birim no ve cihazda Modbus TCP'nin açık olduğunu kontrol et"
+                    : t.Received.Length == 0
                     ? $"Zaman aşımı ({_s.TimeoutMs} ms): cevap yok — slave no, baud/parite, A/B kabloları, sonlandırma direncini kontrol et"
                     : $"Zaman aşımı: eksik cevap ({t.Received.Length} bayt) — parite/stop biti ya da hat gürültüsü";
                 AddTrafficMessage(LineKind.Warn, LastResult);
@@ -505,7 +646,7 @@ public sealed partial class ModbusViewModel : ObservableObject
                 ErrorCount++;
                 LastOk = false;
                 LastResult = $"Uyumsuz cevap: {t.Response?.Detail ?? "beklenmeyen veri"}" +
-                    (SkipEcho ? "" : " — dönüştürücü gönderdiğini geri okuyorsa 'Yankıyı atla'yı aç");
+                    (SkipEcho || UseTcp ? "" : " — dönüştürücü gönderdiğini geri okuyorsa 'Yankıyı atla'yı aç");
                 AddTrafficMessage(LineKind.Error, LastResult);
                 break;
         }
@@ -521,7 +662,7 @@ public sealed partial class ModbusViewModel : ObservableObject
     private void AddTraffic(LineKind kind, byte[] data)
     {
         if (!ShowTraffic) return;
-        Traffic.Add(TerminalLine.Data(DateTime.Now, kind, Ascii ? _text : _hex, data));
+        Traffic.Add(TerminalLine.Data(DateTime.Now, kind, Ascii && !UseTcp ? _text : _hex, data));
         TrimTraffic();
     }
 
@@ -586,6 +727,7 @@ public sealed partial class ModbusViewModel : ObservableObject
     {
         IsPolling = false;
         _bulkCts?.Cancel();
+        Tcp.Disconnect();
         _save();
     }
 }
